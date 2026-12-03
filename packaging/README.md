@@ -1,6 +1,6 @@
 # AVF Vault Sync
 
-English · [한국어](./README.ko.md)
+English · [Korean](./README.ko.md)
 
 Self-host Obsidian sync on your local network. Write a note on your laptop and open it on your phone. **AVF Vault Sync** connects both devices to your own server and encrypts paths and contents before sending changes. Once installed, the server and plugin work offline, including when approving a new device.
 
@@ -20,7 +20,7 @@ With internet available, paste this block into Debian. It downloads the release 
 
 ```sh
 installer=$(mktemp) &&
-curl -fsSL https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh -o "$installer" &&
+curl -fsSL https://github.com/SwallowKOR/AVF-Vault-Sync/releases/latest/download/install.sh -o "$installer" &&
 sh "$installer"
 ```
 
@@ -28,13 +28,13 @@ If Debian has no `curl`, use its APT downloader instead.
 
 ```sh
 installer=$(mktemp -d)/install.sh &&
-/usr/lib/apt/apt-helper download-file https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh "$installer" &&
+/usr/lib/apt/apt-helper download-file https://github.com/SwallowKOR/AVF-Vault-Sync/releases/latest/download/install.sh "$installer" &&
 sh "$installer"
 ```
 
 ### Manual installation, including offline
 
-Download `avf-vault-sync-debian-arm64.tar.gz` and `SHA256SUMS` from the same release. Copy them into a new directory you can open in Debian. The GitHub **Code → Download ZIP** also contains the offline kit and its checksum in `downloads/`. Open a terminal in that directory and run the whole block. [Release downloads](https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest)
+Download `avf-vault-sync-debian-arm64.tar.gz` and `SHA256SUMS` from the same release. Copy them into a new directory you can open in Debian. The GitHub **Code → Download ZIP** also contains the offline kit and its checksum in `downloads/`. Open a terminal in that directory and run the whole block. [Release downloads](https://github.com/SwallowKOR/AVF-Vault-Sync/releases/latest)
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS &&
@@ -102,9 +102,9 @@ Automatic updates are opt-in. They require a running Debian user systemd manager
 
 ## Install the Obsidian plugin
 
-Open the official entry for **AVF Vault Sync**. If your Obsidian app has not received the directory update yet, BRAT and the manual ZIP below can install the same release. [Obsidian Community listing](https://community.obsidian.md/plugins/avf-vault-sync)
+The official **AVF Vault Sync** page is public. The directory finished scanning 0.1.4 with no blocking errors. On December 3, 2026, a fresh Windows Obsidian 1.14.5 vault still returned no result in Community plugins. Until your app receives the catalog entry, use BRAT or the manual ZIP below. [Obsidian Community listing](https://community.obsidian.md/plugins/avf-vault-sync)
 
-Use **Obsidian 1.11.5 or later** and start with a new empty test vault on each device. To install the GitHub release from inside Obsidian, enable **BRAT** from Community plugins, open its settings, choose **Add beta plugin**, and enter `https://github.com/SwallowKOR/self-hosted-obsidian-sync`. Then enable **AVF Vault Sync**. BRAT needs internet for the download. The manual method below also works with files you copied before going offline. [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat)
+Use **Obsidian 1.11.5 or later** and start with a new empty test vault on each device. To install the GitHub release from inside Obsidian, enable **BRAT** from Community plugins, open its settings, choose **Add beta plugin**, and enter `https://github.com/SwallowKOR/AVF-Vault-Sync`. Then enable **AVF Vault Sync**. BRAT needs internet for the download. The manual method below also works with files you copied before going offline. [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat)
 
 1. Inside the vault's configuration folder (normally `.obsidian/`), create `plugins/avf-vault-sync/`.
 2. Extract `avf-vault-sync-plugin.zip` directly into that directory. With the default layout, the entry point is `.obsidian/plugins/avf-vault-sync/main.js`. The same directory must contain `manifest.json` and `LICENSES.txt`.
@@ -114,7 +114,7 @@ The plugin uses the Obsidian Vault API to read and write files and apply renames
 
 ## Register the owner and approve another device
 
-In the AVF Vault Sync ribbon or plugin settings, select **언어 → English** for the English interface. The web console has its own language selector.
+Open AVF Vault Sync from the ribbon or plugin settings and select **English**. The web console has its own language selector.
 
 **First device.** On the server's first interactive start, copy the private code beginning with `AVF-OWNER-1.`. Paste it into **Setup code or connection details** and select **Connect this device**. This enrolls the first owner and starts sync. The code is single-use and expires after ten minutes. The default remote vault ID is `personal`. For a new custom ID, start the server with `AVF_PAIR_VAULT=your-vault ~/.local/bin/avf-vault-sync start`.
 
@@ -124,7 +124,7 @@ In the AVF Vault Sync ribbon or plugin settings, select **언어 → English** f
 
 ### Manual enrollment for an existing server
 
-On the device that will own the remote vault, copy **My device public key** (`내 기기 공개 키`). Choose a remote **vault ID** of 1–128 ASCII letters, digits, underscores or hyphens. Run these commands in a second Debian terminal under the server's account. If you have one terminal, stop the server, run the registration command, then start it again.
+On the device that will own the remote vault, copy **My device public key**. Choose a remote **vault ID** of 1–128 ASCII letters, digits, underscores or hyphens. Run these commands in a second Debian terminal under the server's account. If you have one terminal, stop the server, run the registration command, then start it again.
 
 ```sh
 printf 'Remote vault ID: '; read -r vault_id
@@ -132,29 +132,29 @@ printf 'Owner device public key: '; read -r owner_public
 ~/.local/bin/avf-vault-sync owner "$vault_id" "$owner_public"
 ```
 
-In the owner's **Server connection** (`서버 연결`) section, enter the following four values. Select **Save connection** (`접속 정보 저장`), then **Check approval and start sync** (`승인 확인 및 동기화 시작`).
+In the owner's **Server connection** section, enter the following four values. Select **Save connection**, then **Check approval and start sync**.
 
 | Field | Value |
 | --- | --- |
-| Connection address (`접속 주소`) | Complete address following `webrtc=` in the server terminal |
-| Server public key (`서버 공개 키`) | Value following `serverKey=` in the same terminal |
-| Remote vault ID (`원격 Vault ID`) | ID registered with the `owner` command |
-| Owner public key (`소유자 공개 키`) | Public key displayed on the owner device |
+| Connection address | Complete address following `webrtc=` in the server terminal |
+| Server public key | Value following `serverKey=` in the same terminal |
+| Remote vault ID | ID registered with the `owner` command |
+| Owner public key | Public key displayed on the owner device |
 
-On the second device, save the same connection details. The owner can share them using **Show public connection details and QR** (`공개 접속 정보와 QR 보기`).
+On the second device, save the same connection details. The owner can share them using **Show public connection details and QR**.
 
-1. On the second device, show **My device card** (`내 기기 카드`) to the owner. Compare both keys on that screen with the card the owner received. One key signs requests and the other receives the encrypted vault key.
-2. On the owner device, paste the full card into **Verified device card** (`확인한 기기 카드`) and select **Approve device** (`기기 승인`).
-3. On the second device, select **Check approval and start sync** (`승인 확인 및 동기화 시작`). It can now open the vault key encrypted for that device.
+1. On the second device, show **My device card** to the owner. Compare both keys on that screen with the card the owner received. One key signs requests and the other receives the encrypted vault key.
+2. On the owner device, paste the full card into **Verified device card** and select **Approve device**.
+3. On the second device, select **Check approval and start sync**. It can now open the vault key encrypted for that device.
 4. Create a new Markdown note on the owner device. Open it on the second device and add a line. Check that the line appears on the first device.
 
 ## Manage devices in a browser
 
-On an enrolled device, select **Issue web console code** (`웹 관리 연결 코드 발급`) and **Copy code** (`코드 복사`). Open the release's `admin.html` in a browser and paste the code. Keep the issuing Obsidian window open. An owner session can manage the vault's devices. A member session can view and configure its own device.
+On an enrolled device, select **Issue web console code** and **Copy code**. Open the release's `admin.html` in a browser and paste the code. Keep the issuing Obsidian window open. An owner session can manage the vault's devices. A member session can view and configure its own device.
 
-The console shows device names and user labels, sync schedules, included and excluded folders, and pause settings. When the applied settings revision matches the requested revision, the device has applied the change. Pausing sync from the web console leaves the management connection available. To test a single device completely offline, select **Pause only this device** (`이 기기만 일시 중지`) in that device's Obsidian plugin.
+The console shows device names and user labels, sync schedules, included and excluded folders, and pause settings. When the applied settings revision matches the requested revision, the device has applied the change. Pausing sync from the web console leaves the management connection available. To test a single device completely offline, select **Pause only this device** in that device's Obsidian plugin.
 
-The server also serves the console at `http://127.0.0.1:7878/manage/` on the **guest's loopback interface**. Use that URL from a browser that can reach the guest's local listener. On a laptop connected to the hotspot, you can open the pre-copied `admin.html` instead. A code delegates the issuing device's management privileges for up to 30 minutes. Select **End web console session** (`웹 관리 세션 종료`) when finished.
+The server also serves the console at `http://127.0.0.1:7878/manage/` on the **guest's loopback interface**. Use that URL from a browser that can reach the guest's local listener. On a laptop connected to the hotspot, you can open the pre-copied `admin.html` instead. A code delegates the issuing device's management privileges for up to 30 minutes. Select **End web console session** when finished.
 
 ## Sync status and troubleshooting
 
@@ -216,9 +216,9 @@ cp -a "$snapshot/." "$restore_root/avf-vault-sync/" &&
 XDG_DATA_HOME="$restore_root" ~/.local/bin/avf-vault-sync identity
 ```
 
-On the owner device, select **Show recovery key** (`복구 키 표시`). Store the current vault recovery key separately from the server backup and record the owner's public key. Stop the server cleanly before backing up `server.sqlite`, any remaining SQLite sidecar files and the `server.sqlite.rtc/` directory under `${XDG_DATA_HOME:-$HOME/.local/share}/avf-vault-sync/`. Update the recovery-key backup after a device revocation and key rotation.
+On the owner device, select **Show recovery key**. Store the current vault recovery key separately from the server backup and record the owner's public key. Stop the server cleanly before backing up `server.sqlite`, any remaining SQLite sidecar files and the `server.sqlite.rtc/` directory under `${XDG_DATA_HOME:-$HOME/.local/share}/avf-vault-sync/`. Update the recovery-key backup after a device revocation and key rotation.
 
-To recover to a new owner device, verify its public key directly. Under the account holding the restored database, run `~/.local/bin/avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY` with the actual values. Enter the latest backup key in the new device's **Owner recovery key** (`소유자 복구 키`) field to open the history.
+To recover to a new owner device, verify its public key directly. Under the account holding the restored database, run `~/.local/bin/avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY` with the actual values. Enter the latest backup key in the new device's **Owner recovery key** field to open the history.
 
 After updating, use Ctrl+C and `start` for the foreground server, or `service stop` followed by `service start` for the managed server. Keep the same Debian user and data directory.
 

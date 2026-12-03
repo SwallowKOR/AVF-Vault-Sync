@@ -10,7 +10,7 @@ action=${1:-install}
 [ "$#" -le 1 ] || fail 'Usage: sh install.sh [check|update]'
 case "$action" in install|check|update) ;; *) fail 'Usage: sh install.sh [check|update]' ;; esac
 
-repo=https://github.com/SwallowKOR/self-hosted-obsidian-sync
+repo=https://github.com/SwallowKOR/AVF-Vault-Sync
 asset=avf-vault-sync-debian-arm64.tar.gz
 stage=$(mktemp -d "${TMPDIR:-/tmp}/avf-download.XXXXXXXX")
 cleanup() { case "$stage" in "${TMPDIR:-/tmp}"/avf-download.????????) rm -rf -- "$stage" ;; esac; }

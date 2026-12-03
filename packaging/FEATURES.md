@@ -1,6 +1,6 @@
 # AVF Vault Sync features and settings
 
-[한국어](FEATURES.ko.md) · [Install and update](README.md)
+[Korean](FEATURES.ko.md) · [Install and update](README.md)
 
 Each Obsidian installation has its own device identity, local files and change queue. Devices in the same remote vault exchange changes through the server. The plugin opens and encrypts files on each device. The server checks access and keeps the encrypted history in SQLite. With the software installed and a working local route, approval and sync can run offline.
 

@@ -20,7 +20,7 @@ Galaxy에서 **터미널** 앱을 열고 Debian 셸이 뜰 때까지 기다리�
 
 ```sh
 installer=$(mktemp) &&
-curl -fsSL https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh -o "$installer" &&
+curl -fsSL https://github.com/SwallowKOR/AVF-Vault-Sync/releases/latest/download/install.sh -o "$installer" &&
 sh "$installer"
 ```
 
@@ -28,13 +28,13 @@ Debian에 `curl`이 없으면 기본 APT 다운로드 도구를 쓸 수 있습�
 
 ```sh
 installer=$(mktemp -d)/install.sh &&
-/usr/lib/apt/apt-helper download-file https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh "$installer" &&
+/usr/lib/apt/apt-helper download-file https://github.com/SwallowKOR/AVF-Vault-Sync/releases/latest/download/install.sh "$installer" &&
 sh "$installer"
 ```
 
 ### 수동·오프라인 설치
 
-같은 릴리스에서 `avf-vault-sync-debian-arm64.tar.gz`와 `SHA256SUMS`를 받으세요. Debian에서 접근할 수 있는 새 폴더에 두 파일을 함께 복사하고 그 폴더에서 아래 명령을 실행합니다. GitHub의 **Code → Download ZIP**에도 같은 설치 묶음과 체크섬이 `downloads/`에 들어 있습니다. [릴리스 다운로드](https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest)
+같은 릴리스에서 `avf-vault-sync-debian-arm64.tar.gz`와 `SHA256SUMS`를 받으세요. Debian에서 접근할 수 있는 새 폴더에 두 파일을 함께 복사하고 그 폴더에서 아래 명령을 실행합니다. GitHub의 **Code → Download ZIP**에도 같은 설치 묶음과 체크섬이 `downloads/`에 들어 있습니다. [릴리스 다운로드](https://github.com/SwallowKOR/AVF-Vault-Sync/releases/latest)
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS &&
@@ -102,9 +102,9 @@ AVF_GATEWAY=휴대폰_IPv4:7777 ~/.local/bin/avf-vault-sync start 게스트_IPv4
 
 ## Obsidian 플러그인 설치
 
-공식 커뮤니티에서 **AVF Vault Sync** 항목을 열 수 있습니다. 앱 내 목록에 아직 반영되지 않았다면 아래 BRAT 또는 수동 ZIP으로 같은 릴리스를 설치하세요. [Obsidian 공식 커뮤니티 항목](https://community.obsidian.md/plugins/avf-vault-sync)
+**AVF Vault Sync**의 공식 커뮤니티 페이지가 공개됐고, 0.1.4는 차단 오류 없이 공식 자동검사를 마쳤습니다. 2026년 12월 3일 새 Windows Obsidian 1.14.5 Vault의 커뮤니티 플러그인 검색에는 아직 결과가 없었습니다. 앱 목록에 반영될 때까지 아래 BRAT 또는 수동 ZIP으로 설치할 수 있습니다. [Obsidian 공식 커뮤니티 항목](https://community.obsidian.md/plugins/avf-vault-sync)
 
-Obsidian 안에서 GitHub 배포본을 설치하려면 커뮤니티 플러그인에서 **BRAT**를 설치·활성화하고 BRAT 설정에서 **Add beta plugin**을 선택해 `https://github.com/SwallowKOR/self-hosted-obsidian-sync`를 입력하세요. 설치된 **AVF Vault Sync**를 활성화합니다. 내려받을 때는 인터넷 연결이 필요하며, 미리 복사한 파일로 설치하려면 아래 절차를 사용합니다. [BRAT 안내](https://github.com/TfTHacker/obsidian42-brat)
+Obsidian 안에서 GitHub 배포본을 설치하려면 커뮤니티 플러그인에서 **BRAT**를 설치·활성화하고 BRAT 설정에서 **Add beta plugin**을 선택해 `https://github.com/SwallowKOR/AVF-Vault-Sync`를 입력하세요. 설치된 **AVF Vault Sync**를 활성화합니다. 내려받을 때는 인터넷 연결이 필요하며, 미리 복사한 파일로 설치하려면 아래 절차를 사용합니다. [BRAT 안내](https://github.com/TfTHacker/obsidian42-brat)
 
 각 클라이언트에 Obsidian **1.11.5 이상**을 준비하고 처음에는 빈 테스트 Vault로 시작하세요. 다음 작업을 기기마다 따로 진행합니다.
 
