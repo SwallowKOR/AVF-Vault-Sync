@@ -1,4 +1,4 @@
-import { Modal, Notice, Setting } from "obsidian";
+import { Modal, Notice, PluginSettingTab, Setting } from "obsidian";
 import qrCode from "qrcode-generator";
 import type AVFSync from "./main";
 import { conflictLabel, readLanguage, uiText, type UiText } from "./i18n";
@@ -30,6 +30,19 @@ export class ControlPanel extends Modal {
     renderControls(this.contentEl, this.plugin);
   }
   onClose() { this.unsubscribe?.(); this.contentEl.empty(); }
+}
+
+export class SyncSettingsTab extends PluginSettingTab {
+  private unsubscribe?: () => void;
+  constructor(private plugin: AVFSync) { super(plugin.app, plugin); }
+
+  display() {
+    this.unsubscribe?.();
+    this.unsubscribe = this.plugin.onLanguageChange(() => redrawForLanguage(this.containerEl, this.plugin));
+    renderControls(this.containerEl, this.plugin);
+  }
+
+  hide() { this.unsubscribe?.(); this.unsubscribe = undefined; }
 }
 
 export function renderControls(root: HTMLElement, plugin: AVFSync) {
@@ -143,7 +156,7 @@ export function renderControls(root: HTMLElement, plugin: AVFSync) {
     qr.addData(json);
     qr.make();
     const img = details.createEl("img", { attr: { alt: t("공개 접속 정보 QR"), src: qr.createDataURL(3) } });
-    img.style.maxWidth = "100%";
+    img.setCssStyles({maxWidth:"100%"});
     const visible = details.createEl("pre", { text: json });
     new Setting(root).addButton(b => b.setButtonText(t("접속 정보 복사")).onClick(() => copy(json, () => {
       details.open = true;

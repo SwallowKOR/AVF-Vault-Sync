@@ -102,6 +102,8 @@ AVF_GATEWAY=휴대폰_IPv4:7777 ~/.local/bin/avf-vault-sync start 게스트_IPv4
 
 ## Obsidian 플러그인 설치
 
+공식 커뮤니티에서 **AVF Vault Sync** 항목을 열 수 있습니다. 앱 내 목록에 아직 반영되지 않았다면 아래 BRAT 또는 수동 ZIP으로 같은 릴리스를 설치하세요. [Obsidian 공식 커뮤니티 항목](https://community.obsidian.md/plugins/avf-vault-sync)
+
 Obsidian 안에서 GitHub 배포본을 설치하려면 커뮤니티 플러그인에서 **BRAT**를 설치·활성화하고 BRAT 설정에서 **Add beta plugin**을 선택해 `https://github.com/SwallowKOR/self-hosted-obsidian-sync`를 입력하세요. 설치된 **AVF Vault Sync**를 활성화합니다. 내려받을 때는 인터넷 연결이 필요하며, 미리 복사한 파일로 설치하려면 아래 절차를 사용합니다. [BRAT 안내](https://github.com/TfTHacker/obsidian42-brat)
 
 각 클라이언트에 Obsidian **1.11.5 이상**을 준비하고 처음에는 빈 테스트 Vault로 시작하세요. 다음 작업을 기기마다 따로 진행합니다.

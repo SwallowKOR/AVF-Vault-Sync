@@ -1,8 +1,8 @@
-# Self-hosted Obsidian sync
+# AVF Vault Sync
 
 English · [한국어](./README.ko.md)
 
-Write a note on your laptop and open it on your phone. **AVF Vault Sync** is the Obsidian plugin that connects those devices to a server you run on your own network. Devices encrypt paths and contents before sending changes. Once installed, the server and plugin work offline, including when approving a new device.
+Self-host Obsidian sync on your local network. Write a note on your laptop and open it on your phone. **AVF Vault Sync** connects both devices to your own server and encrypts paths and contents before sending changes. Once installed, the server and plugin work offline, including when approving a new device.
 
 1. Start the server and paste its first-owner setup code into the plugin on your first device.
 2. Share that device's public connection details with the second device, then approve its device card inside Obsidian.
@@ -101,6 +101,8 @@ Upgrading from 0.1.0 or 0.1.1? Run the online installer or install the new offli
 Automatic updates are opt-in. They require a running Debian user systemd manager and internet access to GitHub. The offline kit and manual update commands remain available on guests without a user manager. Synchronizing notes uses your own server.
 
 ## Install the Obsidian plugin
+
+Open the official entry for **AVF Vault Sync**. If your Obsidian app has not received the directory update yet, BRAT and the manual ZIP below can install the same release. [Obsidian Community listing](https://community.obsidian.md/plugins/avf-vault-sync)
 
 Use **Obsidian 1.11.5 or later** and start with a new empty test vault on each device. To install the GitHub release from inside Obsidian, enable **BRAT** from Community plugins, open its settings, choose **Add beta plugin**, and enter `https://github.com/SwallowKOR/self-hosted-obsidian-sync`. Then enable **AVF Vault Sync**. BRAT needs internet for the download. The manual method below also works with files you copied before going offline. [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat)
 

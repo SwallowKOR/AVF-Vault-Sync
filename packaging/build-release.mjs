@@ -104,7 +104,7 @@ try {
   const pluginManifest = path.join(source,"plugin/manifest.json");
   await copyFile(pluginManifest, path.join(source,"manifest.json"));
   const minAppVersion = JSON.parse(await readFile(pluginManifest,"utf8")).minAppVersion;
-  await writeFile(path.join(source,"versions.json"),JSON.stringify({"0.1.2":"1.11.5",[version]:minAppVersion},null,2) + "\n");
+  await writeFile(path.join(source,"versions.json"),JSON.stringify({"0.1.2":"1.11.5","0.1.3":"1.11.5",[version]:minAppVersion},null,2) + "\n");
   await writeFile(path.join(source, ".gitignore"),
     "dist/\nnode_modules/\nserver/webassets/index.html\n*.db*\n*.sqlite*\n*.rtc/\n*.pem\n*.key\n.env*\n.obsidian/\n");
   node("plugin/node_modules/typescript/bin/tsc", ["-p", fromRoot("plugin/tsconfig.json")]);

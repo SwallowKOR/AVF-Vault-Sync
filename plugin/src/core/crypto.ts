@@ -50,8 +50,8 @@ interface Keyring { v: 1; current: number; keys: string[] }
 
 function keyring(material: string): Keyring {
   if (validSecret(material)) return { v: 1, current: 1, keys: [material] };
-  let ring: Keyring | null = null;
-  try { ring = JSON.parse(material); } catch {}
+  let ring: Keyring | null;
+  try { ring = JSON.parse(material); } catch { ring = null; }
   if (!ring || ring.v !== 1 || !Array.isArray(ring.keys) || !ring.keys.length ||
       ring.keys.length !== ring.current || !ring.keys.every(validSecret) || new Set(ring.keys).size !== ring.keys.length) {
     throw new Error("Invalid Vault recovery key or keyring");

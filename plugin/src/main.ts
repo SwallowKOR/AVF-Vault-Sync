@@ -1,4 +1,4 @@
-import { Notice, Plugin, PluginSettingTab, TFile, TFolder, requestUrl } from "obsidian";
+import { Notice, Plugin, TFile, TFolder, requestUrl } from "obsidian";
 import { VaultClient, deviceCard, generateDevice, type DeviceKeys } from "./core/client";
 import { generateVaultKey, keyEpoch, open, validateKeyMaterial, validateKeyUpgrade } from "./core/crypto";
 import { SyncEngine } from "./core/engine";
@@ -6,7 +6,7 @@ import { directPins, openDirect } from "./rtc/direct";
 import { DeviceStore } from "./state";
 import { ObsidianFiles } from "./vault-io";
 import { AttachmentStore } from "./blobs/store";
-import { ControlPanel, redrawForLanguage, renderControls } from "./panel";
+import { ControlPanel, SyncSettingsTab } from "./panel";
 import { BrowserConsole } from "./console";
 import { LocalDiagnostics, type DiagnosticSnapshot, type Phase } from "./diagnostics";
 import { DiagnosticPanel } from "./diagnostics-panel";
@@ -81,16 +81,7 @@ export default class AVFSync extends Plugin {
     this.browserConsole = new BrowserConsole(this);
     this.vaultKey = storage.getSecret(this.secretName("vault")) || undefined;
     this.saveProfile();
-    const plugin = this;
-    this.addSettingTab(new class extends PluginSettingTab {
-      private unsubscribe?: () => void;
-      display() {
-        this.unsubscribe?.();
-        this.unsubscribe = plugin.onLanguageChange(() => redrawForLanguage(this.containerEl, plugin));
-        renderControls(this.containerEl, plugin);
-      }
-      hide() { this.unsubscribe?.(); this.unsubscribe = undefined; }
-    }(this.app, this));
+    this.addSettingTab(new SyncSettingsTab(this));
     this.addRibbonIcon("refresh-cw", "AVF Vault Sync", () => new ControlPanel(this).open());
     this.addControlCommand();
     this.app.workspace.onLayoutReady(() => {

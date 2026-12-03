@@ -1,5 +1,5 @@
 import { open, seal } from "./core/crypto";
-import { pathKey, safeNotePath } from "./core/paths";
+import { hasAsciiControl, pathKey, safeNotePath } from "./core/paths";
 
 export const fileTypes = ["markdown", "canvas", "attachment"] as const;
 export type FileKind = typeof fileTypes[number];
@@ -48,9 +48,9 @@ export function parseSettings(input: unknown): FleetSettings {
   if (!input || typeof input !== "object") throw Error("기기 설정이 필요합니다.");
   const raw = input as Partial<FleetSettings>;
   const name = typeof raw.name === "string" ? raw.name.trim() : "";
-  if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/u.test(name)) throw Error("기기 이름은 1~80자여야 합니다.");
+  if (!name || name.length > 80 || hasAsciiControl(name)) throw Error("기기 이름은 1~80자여야 합니다.");
   const ownerName = raw.ownerName === undefined ? "" : raw.ownerName;
-  if (typeof ownerName !== "string" || ownerName.trim().length > 80 || /[\u0000-\u001f\u007f]/u.test(ownerName)) {
+  if (typeof ownerName !== "string" || ownerName.trim().length > 80 || hasAsciiControl(ownerName)) {
     throw Error("소유자 이름은 제어 문자 없이 80자 이내로 입력하세요.");
   }
   if (raw.mode !== "instant" && raw.mode !== "interval" && raw.mode !== "paused") throw Error("동기화 방식을 확인하세요.");

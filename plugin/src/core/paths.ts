@@ -1,9 +1,17 @@
-const forbiddenPart = /[<>:"|?*\\\u0000-\u001f\u007f]/u;
+const forbiddenPart = /[<>:"|?*\\]/u;
 const reserved = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i;
 const encoder = new TextEncoder();
 
+export function hasAsciiControl(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 32 || code === 127) return true;
+  }
+  return false;
+}
+
 export function safeNotePath(path: unknown): path is string {
-  if (typeof path !== "string" || path.length > 2048) return false;
+  if (typeof path !== "string" || path.length > 2048 || hasAsciiControl(path)) return false;
   return path.split("/").every(part => part.length > 0 && !part.startsWith(".") &&
     !/[ .]$/.test(part) && !forbiddenPart.test(part) && !reserved.test(part) &&
     encoder.encode(part.normalize("NFC")).length <= 255);

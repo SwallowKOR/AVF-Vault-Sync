@@ -21,7 +21,7 @@ export class NoteStatus {
       if (!button) {
         button = view.contentEl.ownerDocument.createElement("button");
         button.type = "button"; button.className = "avf-note-status clickable-icon";
-        Object.assign(button.style,{display:"flex",alignSelf:"flex-start",flexShrink:"0",gap:"0.4em",
+        button.setCssStyles({display:"flex",alignSelf:"flex-start",flexShrink:"0",gap:"0.4em",
           marginInline:"var(--size-4-3)",fontSize:"var(--font-ui-smaller)",padding:"var(--size-2-2) var(--size-4-2)"});
         button.createSpan({attr:{"aria-hidden":"true"}});
         button.createSpan();
