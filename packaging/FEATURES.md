@@ -26,7 +26,7 @@ Open the plugin's **Device management** panel, select a device, change its setti
 | Paused | Suspends content sync for the selected device. While Obsidian is open and connected, the device can still receive management settings. **Pause only this device** in the plugin also disconnects its management and sync transport. Select **Resume connection** on that device to reconnect. |
 | Included and excluded folders | Enter one vault-relative folder per line, up to 64 entries per list and 512 characters per entry. An empty include list selects all eligible folders. An exclusion takes precedence for the named folder and its descendants. For example, include `Projects` and exclude `Projects/Private` to sync the rest of the project tree. |
 | File types | Select Markdown notes (`.md`), Canvas files (`.canvas`) and other attachments independently. All three are enabled by default. Keep at least one selected, or choose Paused to suspend content sync. Type controls become editable after the target device reports support from version 0.1.2 or later. Both the folder and file-type selection must match. |
-| Language | Select **English** or **한국어** in the plugin panel. Each installation remembers its own preference. |
+| Language | Choose English or Korean in the plugin panel. Each installation remembers its own preference. |
 
 Filters affect that device's file handling. Existing files in a newly excluded folder stay on disk. Folder rules and type selections apply to normal content from other plugins as well. Hidden path components such as `.git` and `.obsidian`, the vault configuration directory, and names unsafe on supported file systems are excluded. Path comparisons account for case and Unicode normalization.
 
