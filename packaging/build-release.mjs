@@ -70,7 +70,7 @@ const publishFiles = [
   "server/rpc.go", "server/rtc/direct.go", "server/store.go", "server/webassets/README.md", "server/website.go",
   "web/app.ts", "web/build.mjs", "web/session.ts", "web/style.css", "web/types.ts",
   "packaging/.gitattributes", "packaging/avf/install.sh", "packaging/avf/avf-vault-sync",
-  "packaging/build-release.mjs", "packaging/third-party.mjs", "packaging/README.md",
+  "packaging/build-release.mjs", "packaging/third-party.mjs", "packaging/README.md", "packaging/README.ko.md",
 ];
 async function copySource(name) {
   const input = fromRoot(name), output = path.join(source, name);
@@ -86,6 +86,7 @@ try {
     await copySource("packaging/licenses/" + entry.name);
   }
   await copyFile(path.join(source, "packaging/README.md"), path.join(source, "README.md"));
+  await copyFile(path.join(source, "packaging/README.ko.md"), path.join(source, "README.ko.md"));
   await writeFile(path.join(source, ".gitignore"),
     "dist/\nnode_modules/\nserver/webassets/index.html\n*.db*\n*.sqlite*\n*.rtc/\n*.pem\n*.key\n.env*\n.obsidian/\n");
   node("plugin/node_modules/typescript/bin/tsc", ["-p", fromRoot("plugin/tsconfig.json")]);
@@ -109,7 +110,8 @@ try {
     ["install.sh", path.join(source, "packaging/avf/install.sh"), "100755"],
     ["avf-vault-sync", path.join(source, "packaging/avf/avf-vault-sync"), "100755"],
     ["avfsync-linux-arm64", binary, "100755"], [plugin, path.join(assets, plugin)], ["admin.html", path.join(assets, "admin.html")],
-    ["README.md", path.join(source, "README.md")], ["LICENSE", path.join(source, "LICENSE")],
+    ["README.md", path.join(source, "README.md")], ["README.ko.md", path.join(source, "README.ko.md")],
+    ["LICENSE", path.join(source, "LICENSE")],
     ["NOTICES.txt", path.join(notices, "NOTICES.txt")],
     ["third-party-source/go-yamux-v5.zip", path.join(notices, "third-party-source/go-yamux-v5.zip")],
   ];

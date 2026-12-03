@@ -4,15 +4,16 @@ umask 077
 
 usage() {
     cat <<'HELP'
-사용법
+Usage
   avf-vault-sync start [GUEST_IPV4 [UDP_PORT]]
   avf-vault-sync identity
   avf-vault-sync owner VAULT_ID DEVICE_PUBLIC_KEY
   avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY
 
-start는 게스트의 IPv4 주소에서 WebRTC Direct를 열고 로컬 관리 화면을
-http://127.0.0.1:7878/manage/ 에 제공합니다. 기본 UDP 포트는 7777입니다.
-Ctrl+C로 종료한 뒤 같은 사용자와 데이터 경로로 다시 시작할 수 있습니다.
+The start command listens for WebRTC Direct on the guest's IPv4 address.
+The default UDP port is 7777. The guest serves the management console at
+http://127.0.0.1:7878/manage/. Press Ctrl+C to stop the server. To resume
+with the same identity, restart it with the same user and data directory.
 HELP
 }
 fail() { printf '%s\n' "$*" >&2; exit 1; }
@@ -29,13 +30,13 @@ case "$action" in
 esac
 
 program=$(dirname -- "$(readlink -f -- "$0")")/avfsync-linux-arm64
-[ -x "$program" ] || fail '설치된 서버를 찾을 수 없습니다. 배포 패키지에서 sh install.sh 를 실행하세요.'
+[ -x "$program" ] || fail 'The server executable is missing or cannot be run. Run sh install.sh from the extracted package.'
 case "${XDG_DATA_HOME:-}" in
     /*) data_root=$XDG_DATA_HOME ;;
-    *) data_root="${HOME:?HOME이 필요합니다.}/.local/share" ;;
+    *) data_root="${HOME:?Set HOME to your home directory.}/.local/share" ;;
 esac
 state="$data_root/avf-vault-sync"
-[ ! -L "$state" ] || fail "데이터 디렉터리의 심볼릭 링크를 확인하세요: $state"
+[ ! -L "$state" ] || fail "Check the symbolic link at the data directory path $state."
 install -d -m 700 -- "$state"
 db="$state/server.sqlite"
 case "$action" in
@@ -49,7 +50,7 @@ if [ "$#" -eq 0 ]; then
     addresses=$(hostname -I | tr ' ' '\n' | awk '/^[0-9]+\./ && !/^127\./ && !seen[$0]++')
     count=$(printf '%s\n' "$addresses" | awk 'NF {n++} END {print n+0}')
     if [ "$count" != 1 ]; then
-        printf '게스트 IPv4 주소를 직접 지정하세요. 사용 가능한 주소:\n%s\n' "$addresses" >&2
+        printf 'Specify the guest IPv4 address explicitly. Available addresses:\n%s\n' "$addresses" >&2
         exit 2
     fi
     address=$addresses
@@ -63,12 +64,12 @@ printf '%s' "$address" | awk -F. '
         for (i=1;i<=4;i++) if ($i !~ /^[0-9]+$/ || $i ~ /^0[0-9]/ || length($i)>3 || $i+0>255) valid=0
     }
     END {exit !(valid && NR==1)}
-' || fail '올바른 게스트 IPv4 주소를 입력하세요.'
-case "$port" in ''|0*|*[!0-9]*) fail 'UDP 포트는 1~65535 사이의 정수여야 합니다.' ;; esac
-[ "${#port}" -le 5 ] && [ "$port" -le 65535 ] || fail 'UDP 포트는 1~65535 사이의 정수여야 합니다.'
+' || fail 'Enter a valid guest IPv4 address.'
+case "$port" in ''|0*|*[!0-9]*) fail 'Enter a UDP port from 1 to 65535.' ;; esac
+[ "${#port}" -le 5 ] && [ "$port" -le 65535 ] || fail 'Enter a UDP port from 1 to 65535.'
 
 exec 9>"$state/server.lock"
-flock -n 9 || fail '이 데이터 경로의 서버가 이미 실행 중입니다.'
-printf '데이터: %s\n게스트 WebRTC Direct: %s (UDP %s)\n' "$state" "$address" "$port"
-printf '%s\n' '기기에서 아래의 webrtc 주소와 serverKey를 확인하세요.'
+flock -n 9 || fail 'A server is already running with this data directory.'
+printf 'Data directory: %s\nGuest WebRTC Direct: %s (UDP %s)\n' "$state" "$address" "$port"
+printf '%s\n' 'Verify the webrtc address and serverKey shown below on your device.'
 exec "$program" serve -db "$db" -listen '127.0.0.1:7878' -rtc "/ip4/$address/udp/$port/webrtc-direct"
