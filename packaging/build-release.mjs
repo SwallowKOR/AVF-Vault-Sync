@@ -66,15 +66,18 @@ const publishFiles = [
   "plugin/src/core/client.ts", "plugin/src/core/crypto.ts", "plugin/src/core/engine.ts", "plugin/src/core/paths.ts",
   "plugin/src/fleet.ts", "plugin/src/main.ts", "plugin/src/panel.ts", "plugin/src/rtc/direct.ts",
   "plugin/src/i18n.ts", "plugin/src/error-messages.ts", "plugin/src/device-management.ts", "plugin/src/onboarding.ts",
+  "plugin/src/diagnostics.ts", "plugin/src/diagnostics-panel.ts", "plugin/src/note-status.ts",
   "plugin/src/state.ts", "plugin/src/vault-io.ts",
   "server/blobs.go", "server/go.mod", "server/go.sum", "server/main.go", "server/management.go", "server/rotation.go",
   "server/rpc.go", "server/rtc/direct.go", "server/store.go", "server/webassets/README.md", "server/website.go",
   "server/pairing.go", "server/pair_terminal_linux.go", "server/pair_terminal_other.go",
+  "server/health.go", "server/doctor.go", "server/private_files_unix.go", "server/backup.go",
   "server/cmd/avf-gateway/main.go", "packaging/avf/gateway.sh", "packaging/avf/install-gateway.ps1",
-  "web/app.ts", "web/build.mjs", "web/session.ts", "web/style.css", "web/types.ts", "web/i18n.ts",
+  "web/app.ts", "web/build.mjs", "web/session.ts", "web/style.css", "web/types.ts", "web/i18n.ts", "web/diagnostics.ts",
   "packaging/.gitattributes", "packaging/avf/install.sh", "packaging/avf/bootstrap.sh", "packaging/avf/service.sh", "packaging/avf/avf-vault-sync",
   "packaging/build-release.mjs", "packaging/third-party.mjs", "packaging/README.md", "packaging/README.ko.md",
   "packaging/FEATURES.md", "packaging/FEATURES.ko.md",
+  "packaging/docker/Dockerfile", "packaging/docker/compose.yaml", "packaging/docker/docker-sync.sh", "packaging/docker/state-note.txt",
 ];
 async function copySource(name) {
   const input = fromRoot(name), output = path.join(source, name);
@@ -101,7 +104,7 @@ try {
   const pluginManifest = path.join(source,"plugin/manifest.json");
   await copyFile(pluginManifest, path.join(source,"manifest.json"));
   const minAppVersion = JSON.parse(await readFile(pluginManifest,"utf8")).minAppVersion;
-  await writeFile(path.join(source,"versions.json"),JSON.stringify({[version]:minAppVersion},null,2) + "\n");
+  await writeFile(path.join(source,"versions.json"),JSON.stringify({"0.1.2":"1.11.5",[version]:minAppVersion},null,2) + "\n");
   await writeFile(path.join(source, ".gitignore"),
     "dist/\nnode_modules/\nserver/webassets/index.html\n*.db*\n*.sqlite*\n*.rtc/\n*.pem\n*.key\n.env*\n.obsidian/\n");
   node("plugin/node_modules/typescript/bin/tsc", ["-p", fromRoot("plugin/tsconfig.json")]);
@@ -150,6 +153,29 @@ try {
     ["LICENSE", path.join(source, "LICENSE")], ["GO-LICENSE", path.join(goRoot, "LICENSE")],
   ]);
   kitFiles.push([gatewayZip, path.join(assets, gatewayZip)]);
+  const dockerBundles = [];
+  for (const arch of ["arm64", "amd64"]) {
+    const executable = arch === "arm64" ? binary : path.join(scratch, "avfsync-linux-amd64");
+    if (arch === "amd64") {
+      run(go, ["build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid=", "-o", executable, "."], {
+        cwd: fromRoot("server"), env: { ...process.env, GOOS: "linux", GOARCH: arch, CGO_ENABLED: "0" },
+      });
+    }
+    const dockerFiles = [
+      ["avfsync", executable, "100755"], ["VERSION", versionFile],
+      ["Dockerfile", path.join(source, "packaging/docker/Dockerfile")],
+      ["compose.yaml", path.join(source, "packaging/docker/compose.yaml")],
+      ["docker-sync.sh", path.join(source, "packaging/docker/docker-sync.sh"), "100755"],
+      ["rootfs/state/README", path.join(source, "packaging/docker/state-note.txt")],
+      ...kitFiles.filter(([name]) => ["README.md","README.ko.md","FEATURES.md","FEATURES.ko.md","LICENSE","NOTICES.txt","third-party-source/go-yamux-v5.zip"].includes(name)),
+    ];
+    const manifest = path.join(scratch, "docker-" + arch + "-SHA256SUMS");
+    const entries = await Promise.all(dockerFiles.map(async ([name,file]) => hash(await readFile(file)) + "  " + name));
+    await writeFile(manifest, entries.sort().join("\n") + "\n");
+    const title = "avf-vault-sync-docker-linux-" + arch + ".tar.gz";
+    await archive(title, "tar.gz", "avf-vault-sync-docker/", [...dockerFiles, ["SHA256SUMS", manifest]]);
+    dockerBundles.push(title);
+  }
   const kitSums = path.join(scratch, "SHA256SUMS");
   const rows = [];
   for (const [name, file] of kitFiles) rows.push(hash(await readFile(file)) + "  " + name);
@@ -165,7 +191,7 @@ try {
       throw Error("Archive payload changed: " + name);
     }
   }
-  await sums(assets, [kit, plugin, gatewayZip, "admin.html", "JS-NOTICES.txt", "main.js", "manifest.json", "install.sh", "VERSION"]);
+  await sums(assets, [kit, plugin, gatewayZip, ...dockerBundles, "admin.html", "JS-NOTICES.txt", "main.js", "manifest.json", "install.sh", "VERSION"]);
   const downloads = path.join(source, "downloads");
   await mkdir(downloads);
   await copyFile(path.join(assets, kit), path.join(downloads, kit));

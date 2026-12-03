@@ -77,6 +77,15 @@ export class SyncEngine {
   }
   private available(path: string) { return this.io.available?.(path) ?? true; }
   status() { return { pending: this.state?.pending.length ?? 0, cursor: this.state?.cursor ?? 0, conflicts: [...(this.state?.conflicts ?? [])] }; }
+  noteState(path: string): "pending" | "complete" | "baseline" {
+    if (!this.state || this.reloadRequired) return "pending";
+    const local = this.byPath(path);
+    if (this.state.pending.some(p => p.path === path || p.fileId === local?.[0]) ||
+        this.state.journal?.edits.some(e => e.path === path) || !local) return "pending";
+    const head = this.state.heads[local[0]];
+    if (!head) return "baseline";
+    return head.version === local[1].base && head.body === local[1].body ? "complete" : "pending";
+  }
   private notice(path: string) {
     if (!this.state.conflicts.includes(path)) this.state.conflicts = [...this.state.conflicts.slice(-99), path];
   }

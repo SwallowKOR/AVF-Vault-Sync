@@ -119,17 +119,20 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodPost {
+		s.health.record("", failure("invalid_request"))
 		w.Header().Set("Allow", "POST")
 		http.Error(w, "POST required", 405)
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 6<<20))
 	if err != nil {
+		s.health.record("", failure("invalid_request"))
 		http.Error(w, "invalid request size", 413)
 		return
 	}
 	var req request
 	if json.Unmarshal(body, &req) != nil || len(req.Nonce) > 32 {
+		s.health.record("", failure("invalid_request"))
 		http.Error(w, "invalid request", 400)
 		return
 	}
@@ -149,7 +152,9 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(rep)
 }
 
-func (s *service) handle(ctx context.Context, req request) result {
+func (s *service) handle(ctx context.Context, req request) (outcome result) {
+	var cmd command
+	defer func() { s.health.record(cmd.Action, outcome) }()
 	now := time.Now().Unix()
 	if !s.verify(req) {
 		return failure("invalid_signature")
@@ -158,7 +163,6 @@ func (s *service) handle(ctx context.Context, req request) result {
 		return failure("clock_skew")
 	}
 	raw, err := b64.DecodeString(req.Payload)
-	var cmd command
 	if err != nil || !json.Valid(raw) {
 		return failure("invalid_request")
 	}

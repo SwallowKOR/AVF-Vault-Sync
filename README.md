@@ -154,6 +154,40 @@ The console shows device names and user labels, sync schedules, included and exc
 
 The server also serves the console at `http://127.0.0.1:7878/manage/` on the **guest's loopback interface**. Use that URL from a browser that can reach the guest's local listener. On a laptop connected to the hotspot, you can open the pre-copied `admin.html` instead. A code delegates the issuing device's management privileges for up to 30 minutes. Select **End web console session** (`웹 관리 세션 종료`) when finished.
 
+## Sync status and troubleshooting
+
+Select the status above an open Markdown note. **Local baseline** marks a file that was present at enrollment and has never been sent. **Pending sync** means the device still has work to send. **Synced** means the plugin confirmed this note with the server. To check another device, look at that device’s most recent report. The status also distinguishes active transfer, an error, a paused device and a file excluded by its rules.
+
+- Open **Sync diagnostics** to see recent activity, the last successful sync and a classified failure. **Retry now** uses the current policy. The last 50 events stay in memory while Obsidian is running. **Copy anonymous diagnostics** shares version, event categories, counts and times. The setting **Show sync status above notes** controls the header on this device.
+- In the web console, **Diagnostics** summarizes the devices your session can manage. **Download anonymous summary** exports only the connection type and counts. Open **Devices** for a specific device’s last report.
+- In Debian, run `~/.local/bin/avf-vault-sync doctor` to check local database permissions, SQLite integrity, recent server activity and listener ports. Run `~/.local/bin/avf-vault-sync logs` for recent activity or `~/.local/bin/avf-vault-sync logs --follow` to watch new summaries. The server keeps up to 24 hours of counters in 15-minute windows. No device identifiers, note content, paths or invitations are included in these summaries.
+
+**Before using existing notes.** Make a separate backup of your vault. Use a fresh test vault for the first round trip. Allow pending changes to reach the server before closing a client that other devices depend on. Keep both copies when reviewing a conflict. Store the owner's current recovery key privately and separately from the server backup.
+
+## Optional Docker deployment on Linux
+
+Use this on a Linux host with Docker Engine and Compose v2. The Galaxy Debian installer above works independently. Download the container kit matching the host architecture, `avf-vault-sync-docker-linux-amd64.tar.gz` or `avf-vault-sync-docker-linux-arm64.tar.gz`, plus `SHA256SUMS`. Open a new directory containing only the downloaded files. The example uses amd64. The kit builds from its included binary with an empty base image and can be installed offline.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS &&
+tar -xzf avf-vault-sync-docker-linux-amd64.tar.gz &&
+cd avf-vault-sync-docker
+export AVF_BIND_IP=HOST_IPV4
+sh docker-sync.sh pair
+```
+
+Replace `HOST_IPV4` with the host’s reachable numeric IPv4 address. Complete the first-owner pairing in Obsidian and press Ctrl+C in the terminal. Use these commands in the same directory.
+
+| Task | Command |
+| --- | --- |
+| Start or resume in the background | `sh docker-sync.sh start` |
+| Show container and sync health | `sh docker-sync.sh status` and `sh docker-sync.sh doctor` |
+| See privacy-preserving activity | `sh docker-sync.sh logs` |
+| Stop while retaining data | `sh docker-sync.sh stop` |
+| Apply a new release | Extract its kit into a new directory, export the same bind address and run `sh docker-sync.sh update` |
+
+Docker uses a non-root process, a read-only image, dropped capabilities and a dedicated named volume. The Linux host network carries WebRTC UDP. The management page binds to loopback. Keep the Compose project name across releases to reuse the same volume. Deleting the volume removes the stored database and server identity. [Docker host networking](https://docs.docker.com/engine/network/drivers/host/)
+
 ## Test the hotspot without internet access
 
 1. Disconnect mobile data, upstream Wi-Fi and remote tunnels. Connect the client to the Galaxy hotspot. To test first-time approval, use a new test device or an empty test vault with a fresh device identity.
@@ -163,6 +197,22 @@ The server also serves the console at `http://127.0.0.1:7878/manage/` on the **g
 If connection fails, check the guest's selected IPv4 address and UDP port, whether UDP traffic from the client reaches the guest, and the plugin's latest error. If only the address changes, compare the server public key, certificate fingerprint and Peer ID with the saved values before updating the connection address. Confirm a changed identity through an already trusted channel.
 
 ## Back up, recover and update
+
+Create a consistent local backup while the server is running or stopped. The command prints the new private snapshot directory under your Debian home. You can supply another existing private parent directory. Keep backups on trusted storage. They contain the server’s signing and WebRTC keys. Keep the vault recovery key separately.
+
+```sh
+snapshot=$(~/.local/bin/avf-vault-sync backup) &&
+(cd "$snapshot" && sha256sum --check SHA256SUMS)
+```
+
+For a restore rehearsal, copy the verified snapshot into a **new** data directory. Keep the original server stopped when running the restored instance with the same identity. These commands display the restored identity so you can compare it with the saved one before startup.
+
+```sh
+restore_root=$(mktemp -d "$HOME/avf-restore.XXXXXXXX") &&
+mkdir -m 700 "$restore_root/avf-vault-sync" &&
+cp -a "$snapshot/." "$restore_root/avf-vault-sync/" &&
+XDG_DATA_HOME="$restore_root" ~/.local/bin/avf-vault-sync identity
+```
 
 On the owner device, select **Show recovery key** (`복구 키 표시`). Store the current vault recovery key separately from the server backup and record the owner's public key. Stop the server cleanly before backing up `server.sqlite`, any remaining SQLite sidecar files and the `server.sqlite.rtc/` directory under `${XDG_DATA_HOME:-$HOME/.local/share}/avf-vault-sync/`. Update the recovery-key backup after a device revocation and key rotation.
 
@@ -176,6 +226,7 @@ After updating, use Ctrl+C and `start` for the foreground server, or `service st
 | --- | --- |
 | Windows Obsidian 1.14.5 and Debian | Two independent vaults exchanged notes, renames, deletions, attachments and Canvas files over WebRTC Direct. Initial approval, offline conflicts, key rotation and restart recovery passed. The arm64 build also ran under Debian AArch64 emulation. |
 | Galaxy S26+, AVF guest | Installed the 0.1.1 release as a regular user in Debian 13 arm64. With Terminal in front and Obsidian in the background, the guest’s management page returned HTTP 200 and its WebRTC Direct UDP listener opened. |
+| Galaxy S26+, AVF upgrade to 0.1.2 | Kept the same database, signing key, certificate and peer ID. Two previously approved clients reconnected and decrypted the pre-upgrade note with the original content hash. |
 | Galaxy S26+, Android 17, limited client verification | Galaxy Obsidian and Windows Obsidian exchanged a new note and an edit over Wi-Fi. Pausing only the phone held an edit until reconnect. The server for this round trip ran in an Android host test directory using signed HTTP and encrypted vault data. |
 | Windows clients on Wi-Fi → S26+ AVF | Two separately approved Windows Obsidian vaults exchanged a note and an edit, with matching content hashes. The Android gateway forwarded UDP to Debian using its original certificate and peer ID. The phone's Obsidian was not enrolled in this vault. |
 | Clients opened at different times | With a Debian server on Windows/WSL, only B was open while uploading a new note and an edit. After B exited, only A opened and received both. Existing local notes in both vaults were preserved. |

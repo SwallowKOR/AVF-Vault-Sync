@@ -1,0 +1,26 @@
+name: avf-vault-sync
+services:
+  server:
+    build: .
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m
+    volumes:
+      - state:/state
+    command:
+      - serve
+      - -db
+      - /state/private/server.sqlite
+      - -listen
+      - 127.0.0.1:${AVF_HTTP_PORT:-7878}
+      - -rtc
+      - /ip4/${AVF_BIND_IP:-127.0.0.1}/udp/${AVF_UDP_PORT:-7777}/webrtc-direct
+    restart: unless-stopped
+    logging:
+      driver: none
+volumes:
+  state:

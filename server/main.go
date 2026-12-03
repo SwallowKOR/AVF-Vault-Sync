@@ -28,11 +28,12 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: avfsync serve|owner|recover-owner|identity [flags]")
+		return errors.New("usage: avfsync serve|owner|recover-owner|identity|doctor|logs|backup [flags]")
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	dbPath := flags.String("db", "avfsync.db", "path to private SQLite database")
-	var vault, device, oldDevice, listen, direct, pairVault, gateway string
+	var vault, device, oldDevice, listen, direct, pairVault, gateway, backupParent string
+	var follow bool
 	switch args[0] {
 	case "owner", "recover-owner":
 		flags.StringVar(&vault, "vault", "", "vault identifier")
@@ -45,7 +46,11 @@ func run(args []string) error {
 		flags.StringVar(&direct, "rtc", "", "WebRTC Direct listen multiaddress")
 		flags.StringVar(&gateway, "gateway", "", "optional private Android gateway IPv4:UDP port advertised to clients")
 		flags.StringVar(&pairVault, "pair-vault", "", "show a ten-minute first-owner code in the foreground terminal for this vault")
-	case "identity":
+	case "logs":
+		flags.BoolVar(&follow, "follow", false, "watch aggregate activity until interrupted")
+	case "backup":
+		flags.StringVar(&backupParent, "out", "", "existing private destination directory for a new server snapshot")
+	case "identity", "doctor":
 	default:
 		return errors.New("unknown command")
 	}
@@ -54,6 +59,21 @@ func run(args []string) error {
 	}
 	if flags.NArg() != 0 {
 		return errors.New("unexpected positional argument")
+	}
+	if args[0] == "doctor" {
+		return doctor(*dbPath, os.Stdout)
+	}
+	if args[0] == "backup" {
+		backup, err := backupServer(*dbPath, backupParent)
+		if err == nil {
+			fmt.Println(backup)
+		}
+		return err
+	}
+	if args[0] == "logs" {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		return showHealthLogs(ctx, *dbPath, os.Stdout, follow)
 	}
 	if pairVault != "" && (direct == "" || !validID.MatchString(pairVault)) {
 		return errors.New("-pair-vault requires a valid vault ID and -rtc")
@@ -66,8 +86,13 @@ func run(args []string) error {
 			return errors.New("-gateway requires -rtc and a private IPv4 address with a UDP port from 1024 to 65535")
 		}
 	}
+	var monitor *healthMonitor
+	if args[0] == "serve" {
+		monitor = newHealthMonitor(*dbPath)
+	}
 	s, err := openService(*dbPath)
 	if err != nil {
+		monitor.startupFailed(startupDatabase)
 		return err
 	}
 	defer s.db.Close()
@@ -83,15 +108,19 @@ func run(args []string) error {
 	if listen == "" && direct == "" {
 		return errors.New("specify an HTTP or WebRTC listen address")
 	}
+	s.health = monitor
+	var ports healthPorts
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var httpListener net.Listener
 	if listen != "" {
 		httpListener, err = net.Listen("tcp", listen)
 		if err != nil {
+			monitor.startupFailed(startupHTTP)
 			return err
 		}
 		defer httpListener.Close()
+		ports.HTTP = uint16(httpListener.Addr().(*net.TCPAddr).Port)
 	}
 	if direct != "" {
 		path, err := filepath.Abs(*dbPath)
@@ -100,11 +129,16 @@ func run(args []string) error {
 		}
 		rt, err := rtc.Listen(path+".rtc", direct, http.HandlerFunc(s.serveDirect))
 		if err != nil {
+			monitor.startupFailed(startupDirect)
 			return err
 		}
 		defer rt.Close()
 		addresses := rt.Addresses()
+		if len(addresses) > 0 {
+			ports.Direct = udpPort(addresses[0])
+		}
 		if external.IsValid() {
+			ports.Gateway = external.Port()
 			for i, address := range addresses {
 				_, pins, ok := strings.Cut(address, "/webrtc-direct/")
 				if !ok {
@@ -122,6 +156,7 @@ func run(args []string) error {
 			}
 			terminal, err := pairingTerminal()
 			if err != nil {
+				monitor.startupFailed(startupPairing)
 				return err
 			}
 			defer terminal.Close()
@@ -137,6 +172,8 @@ func run(args []string) error {
 			}
 		}
 	}
+	stopHealth := s.health.start(ports)
+	defer stopHealth()
 	fmt.Println("serverKey=" + s.serverKey)
 	if httpListener == nil {
 		<-ctx.Done()

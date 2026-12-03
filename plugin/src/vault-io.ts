@@ -16,6 +16,12 @@ export class ObsidianFiles implements VaultIO {
   constructor(private app: App, private blobs: AttachmentStore) {}
   setFolders(settings: FleetSettings) { this.selected = folderFilter(settings); }
 
+  includedNote(file: TFile) {
+    if (!this.includes(file.path) || !this.selected(file.path) || file.stat.size > this.sizeLimit(file)) return false;
+    const cached = this.markdownSizes.get(file);
+    return !cached || cached.mtime !== file.stat.mtime || cached.size !== file.stat.size || cached.fits;
+  }
+
   includes(path: string): boolean {
     const config = this.app.vault.configDir.toLowerCase();
     return safeNotePath(path) && path.toLowerCase() !== config && !path.toLowerCase().startsWith(config + "/");

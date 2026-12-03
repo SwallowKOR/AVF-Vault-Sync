@@ -2,6 +2,8 @@ export type Language = "ko" | "en";
 
 const english = {
   "언어": "Language",
+  "동기화 진단": "Sync diagnostics",
+  "노트 상단에 동기화 상태 표시": "Show sync status above notes",
   "기기 관리": "Device management",
   "지금 동기화": "Sync now",
   "동기화를 완료했습니다.": "Sync complete.",

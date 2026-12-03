@@ -83,6 +83,11 @@ export function renderControls(root: HTMLElement, plugin: AVFSync) {
       .onChange(value => plugin.setLanguage(readLanguage(value)));
   });
   if (!plugin.engine) renderOnboarding(root, plugin, redraw);
+  new Setting(root).setName(t("노트 상단에 동기화 상태 표시")).addToggle(toggle => {
+    toggle.toggleEl.setAttribute("aria-label",t("노트 상단에 동기화 상태 표시"));
+    toggle.setValue(plugin.showNoteStatus).onChange(value => plugin.setShowNoteStatus(value));
+  });
+  button("동기화 진단",() => plugin.openDiagnostics());
   const status = root.createEl("p", { text: plugin.summary() });
   status.setAttribute("aria-live", "polite");
   if (plugin.profile.lastOK) root.createEl("p", { text: t("최근 성공") + " · " + new Date(plugin.profile.lastOK).toLocaleString(plugin.language) });

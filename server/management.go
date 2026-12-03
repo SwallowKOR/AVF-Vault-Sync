@@ -288,7 +288,11 @@ func (s *service) consoleExchange(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Vary", "Origin")
-	emit := func(status int, v result) { w.WriteHeader(status); json.NewEncoder(w).Encode(v) }
+	emit := func(status int, v result) {
+		s.health.record("", v)
+		w.WriteHeader(status)
+		json.NewEncoder(w).Encode(v)
+	}
 	origin, ok := consoleOrigin(r)
 	if !ok {
 		emit(403, failure("forbidden"))

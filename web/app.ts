@@ -2,6 +2,7 @@ import { connectConsole } from "./session";
 import type { Device, DeviceSettings, Snapshot } from "./types";
 import { chooseLanguage, language, locale, recognizedMessage, text, tr, type Copy } from "./i18n";
 import { displayError } from "../plugin/src/error-messages";
+import { diagnosticReport } from "./diagnostics";
 
 const toolbar = document.querySelector<HTMLElement>(".top-actions")!;
 const kinds = ["markdown", "canvas", "attachment"] as const;
@@ -10,7 +11,7 @@ const view = document.querySelector<HTMLElement>("#view")!;
 const indicator = document.querySelector<HTMLDialogElement>("dialog")!;
 type Session = Awaited<ReturnType<typeof connectConsole>>;
 let session: Session | undefined, snapshot: Snapshot | undefined;
-let selected = "", tab: "devices" | "access" = "devices", generation = 0, busy = false, refreshing = false;
+let selected = "", tab: "devices" | "access" | "diagnostics" = "devices", generation = 0, busy = false, refreshing = false;
 let refreshed = 0;
 
 // Keep the actual controls and their values, selection, focus and listeners alive
@@ -250,11 +251,34 @@ function render() {
   head.append(titles, actions);
   const nav = el("nav", "tabs");
   setCopy(nav, tr("navigation"), "aria-label");
-  for (const [value, label] of [["devices",tr("devices")],["access",tr("access")]] as const) {
+  for (const [value, label] of [["devices",tr("devices")],["access",tr("access")],["diagnostics",tr("diagnostics")]] as const) {
     const item = button(label, () => { tab = value; render(); }, "tab");
     item.setAttribute("aria-pressed", String(value === tab)); nav.append(item);
   }
   view.append(head, nav);
+  if (tab === "diagnostics") {
+    const report = diagnosticReport(current);
+    const c = report.counts;
+    const summary = card(tr("healthSummary")), help = card(tr("followUp"));
+    summary.body.append(facts([
+      [tr("recent"), c.recentlySeen + " / " + c.activeDevices], [tr("notReported"),c.awaitingReport],
+      [tr("staleReports"),c.outdatedReport], [tr("syncing"),c.syncing], [tr("paused"),c.paused], [tr("error"),c.errors],
+      [tr("pending"),c.pendingChanges], [tr("heldChanges"),c.heldChanges], [tr("conflicts"),c.conflicts], [tr("pendingSettings"),c.awaitingSettings],
+    ]));
+    const steps = el("ul","diagnostic-steps");
+    if (c.errors || c.awaitingReport || c.outdatedReport) steps.append(el("li","",tr("checkClient")));
+    if (c.paused || c.awaitingSettings) steps.append(el("li","",tr("checkMode")));
+    if (c.pendingChanges || c.heldChanges) steps.append(el("li","",tr("checkQueue")));
+    if (c.conflicts) steps.append(el("li","",tr("checkConflicts")));
+    if (!steps.childElementCount) steps.append(el("li","",tr("checkRoundTrip")));
+    help.body.append(steps, el("p","hint",tr("safeReportHelp")), button(tr("downloadReport"),() => {
+      const data = new Blob([JSON.stringify(diagnosticReport(current), null, 2) + "\n"], {type:"application/json"});
+      const link = el("a"), url = URL.createObjectURL(data);
+      link.href = url; link.download = "avf-sync-diagnostics.json"; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }));
+    const layout = el("div","workspace"); layout.append(summary.outer,help.outer); view.append(layout); return;
+  }
   if (tab === "access") {
     const layout = el("div", "workspace"), connection = card(tr("connection")), rights = card(tr("vaultRole"));
     connection.body.append(facts([[tr("remoteVault"),current.vault],[tr("transport"),current.address.startsWith("/") ? "WebRTC Direct" : "HTTP(S)"],

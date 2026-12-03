@@ -45,6 +45,13 @@ A browser session lasts up to 30 minutes. Issuing a replacement or selecting **E
 
 The plugin signs requests and verifies the server signature. Content and paths use end-to-end encryption with AES-GCM. Each device has separate P-256 signing and key-receiving keys in Obsidian secret storage. The server stores encrypted notes, attachments, device settings and status reports. It can see operational metadata including device public keys, vault IDs, file and change IDs, sequence numbers, ciphertext sizes and report times. Local Obsidian files remain readable by the device's user and installed plugins.
 
+## Status, troubleshooting and operation
+
+- **Note status** appears above open Markdown notes in reading and editing views. It distinguishes a pre-existing local baseline, excluded files, paused devices, a pending upload, an active transfer, a confirmed sync and a failure. Select it to open **Sync diagnostics**. The per-device setting can hide it.
+- **Client diagnostics** shows the last successful sync, pending count, conflict notices, retry count, plugin version and up to 50 recent events kept in memory. You can retry or copy a report with fixed categories and timestamps. Vault and device identifiers, file contents and paths, addresses, keys and raw error strings are excluded.
+- **Web diagnostics** shows the latest reported device counts, pending or held files, conflicts and unapplied settings. Download a summary with counts and transport type. Devices that have stopped reporting are marked separately. An owner sees the devices in that vault and members see their own device.
+- **Debian operations** include foreground and systemd user-service operation, a private online database backup, manual and optional daily updates, and local `doctor` and `logs` commands. The optional fixed UDP gateway connects clients to an otherwise unreachable AVF guest. Linux Docker kits include an offline Compose build, a persistent volume and the same diagnostic commands. [Installation and operations](README.md)
+
 ## Recovery and deployment limits
 
 Use **Revoke and rotate key** to remove a member and move future changes to a key available to the remaining devices. A former member may retain content and keys already received. After each rotation, back up the latest **Owner recovery key** separately from the server's SQLite files and WebRTC identity directory. Owner replacement requires local database access, the expected old owner public key and the verified replacement key. The installation guide gives the backup paths and recovery command. Change history retention is currently indefinite. [Backup and recovery](README.md#back-up-recover-and-update)

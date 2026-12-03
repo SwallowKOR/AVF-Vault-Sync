@@ -156,6 +156,40 @@ printf '소유자 기기의 공개 키: '; read -r owner_public
 
 기본 서버는 관리 페이지를 `http://127.0.0.1:7878/manage/`에서도 제공합니다. 이 주소는 **Debian 게스트의 루프백**이므로 사용 중인 브라우저에서 그곳까지 연결되는 경우에만 열립니다. 핫스팟에 연결된 노트북에서는 미리 복사한 `admin.html`을 사용할 수 있습니다. 연결 코드는 발급 기기의 관리 권한을 최대 30분간 위임합니다. 사용을 마치면 **웹 관리 세션 종료**를 누르세요.
 
+## 노트 상단의 동기화 상태와 문제 확인
+
+열린 Markdown 노트 위의 상태 표시를 누르세요. **기존 로컬 노트**는 가입할 때 이미 있었고 아직 서버로 보낸 적이 없는 파일입니다. **동기화 대기**는 이 기기에서 보낼 변경이 남았다는 뜻입니다. **동기화 완료**는 이 노트와 서버 사이에서 반영이 확인됐다는 뜻입니다. 다른 기기가 받았는지는 그 기기의 최근 보고에서 확인하세요. 전송 중·실패·일시 정지·제외도 구분해 표시합니다.
+
+- **동기화 진단**에서 최근 성공, 실패 분류와 활동을 보고 **지금 다시 시도**를 누를 수 있습니다. 앱을 사용하는 동안 최근 50건을 메모리에 유지하며, **익명 진단 복사**는 버전·이벤트 분류·개수·시각을 복사합니다. **노트 상단에 동기화 상태 표시**는 기기별로 끌 수 있습니다.
+- 웹 콘솔의 **진단**은 관리 권한이 있는 기기의 최근 보고를 요약합니다. **익명 진단 요약 다운로드**에는 연결 방식과 개수만 들어갑니다. 개별 기기의 최근 보고는 **기기 현황**에서 봅니다.
+- Debian의 `~/.local/bin/avf-vault-sync doctor`는 DB 권한·SQLite 무결성·최근 서버 활동·리스닝 포트를 확인합니다. `~/.local/bin/avf-vault-sync logs`로 최근 활동을, `~/.local/bin/avf-vault-sync logs --follow`로 새 요약을 확인하세요. 서버는 최대 24시간을 15분 단위 개수로 집계합니다. 기기 식별자·노트 내용·경로·초대 코드는 이 요약에 들어가지 않습니다.
+
+**기존 노트로 사용하기 전에** Vault를 별도 백업하고 빈 테스트 Vault에서 먼저 왕복을 확인하세요. 다른 기기에서 바로 받아야 할 변경이 있다면 보내는 기기의 전송이 끝난 뒤 앱을 닫으세요. 충돌을 정리할 때는 양쪽 내용을 모두 확인하세요. 소유자의 최신 복구 키는 서버 백업과 별도의 비공개 위치에 보관합니다.
+
+## Linux에서 Docker로 실행하기
+
+Docker Engine과 Compose v2가 있는 Linux 호스트에서 사용할 수 있습니다. Galaxy Debian에 직접 설치하는 방법은 위에 따로 있습니다. 호스트에 맞는 `avf-vault-sync-docker-linux-amd64.tar.gz` 또는 `avf-vault-sync-docker-linux-arm64.tar.gz`와 `SHA256SUMS`를 받고 새 폴더에 두세요. 아래 예시는 amd64입니다. 키트 안의 바이너리로 빈 베이스 이미지에서 빌드하므로 인터넷 없이 설치할 수 있습니다.
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS &&
+tar -xzf avf-vault-sync-docker-linux-amd64.tar.gz &&
+cd avf-vault-sync-docker
+export AVF_BIND_IP=호스트_IPv4
+sh docker-sync.sh pair
+```
+
+`호스트_IPv4`는 다른 기기에서 접속할 실제 숫자 주소로 바꾸세요. Obsidian에서 첫 소유자 가입을 마치면 터미널에서 Ctrl+C를 누르고 같은 폴더에서 아래 명령을 사용합니다.
+
+| 작업 | 명령 |
+| --- | --- |
+| 백그라운드로 시작하거나 재개 | `sh docker-sync.sh start` |
+| 컨테이너 상태와 동기화 진단 | `sh docker-sync.sh status`, `sh docker-sync.sh doctor` |
+| 개인정보를 뺀 활동 요약 확인 | `sh docker-sync.sh logs` |
+| 데이터 보존 후 중지 | `sh docker-sync.sh stop` |
+| 새 릴리스 적용 | 새 키트를 새 폴더에 풀고 같은 접속 주소를 지정한 뒤 `sh docker-sync.sh update` |
+
+컨테이너는 일반 사용자, 읽기 전용 이미지, Linux capability를 제거한 상태로 실행되며 이름 있는 전용 볼륨에 데이터를 보관합니다. Linux 호스트 네트워크로 WebRTC UDP를 쓰고 관리 페이지는 루프백에 엽니다. 업데이트할 때 Compose 프로젝트 이름을 유지해야 같은 볼륨을 사용합니다. 볼륨 자체를 삭제하면 DB와 서버 신원이 함께 지워집니다. [Docker 호스트 네트워크 설명](https://docs.docker.com/engine/network/drivers/host/)
+
 ## 인터넷 없는 핫스팟에서 확인하기
 
 1. 모바일 데이터, 외부 Wi-Fi와 원격 터널을 끄고 Galaxy 핫스팟에 클라이언트를 연결합니다. 처음 승인을 시험할 때는 아직 가입하지 않은 테스트 기기 또는 빈 테스트 Vault를 사용하세요.
@@ -166,6 +200,22 @@ printf '소유자 기기의 공개 키: '; read -r owner_public
 
 ## 백업과 검증 범위
 
+서버 실행 중이나 중지 후에 일관된 로컬 백업을 만들 수 있습니다. 명령이 Debian 홈 아래에 새로 만든 비공개 백업 폴더를 출력합니다. 선택적으로 이미 존재하는 비공개 상위 폴더를 지정할 수 있습니다. 백업에는 서버 서명 키와 WebRTC 키가 들어 있으므로 신뢰하는 저장소에 보관하세요. Vault 복구 키는 별도 보관합니다.
+
+```sh
+snapshot=$(~/.local/bin/avf-vault-sync backup) &&
+(cd "$snapshot" && sha256sum --check SHA256SUMS)
+```
+
+복구 연습은 검증된 백업을 **새 데이터 폴더**에 복사해 진행하세요. 다음 명령이 복원한 서버의 공개 신원을 표시합니다. 같은 신원으로 복원 서버를 시작할 때에는 기존 서버를 먼저 중지하세요.
+
+```sh
+restore_root=$(mktemp -d "$HOME/avf-restore.XXXXXXXX") &&
+mkdir -m 700 "$restore_root/avf-vault-sync" &&
+cp -a "$snapshot/." "$restore_root/avf-vault-sync/" &&
+XDG_DATA_HOME="$restore_root" ~/.local/bin/avf-vault-sync identity
+```
+
 소유자 화면에서 **복구 키 표시**로 최신 Vault 복구 키를 별도 보관하고 소유자 공개 키도 기록해 두세요. 서버를 정상 종료한 뒤 `${XDG_DATA_HOME:-$HOME/.local/share}/avf-vault-sync/`의 `server.sqlite`, 남아 있는 SQLite 부속 파일, `server.sqlite.rtc/`를 함께 백업합니다. 기기 회수와 키 교체 후에는 복구 키 백업도 갱신합니다.
 
 새 소유자 기기로 복원할 때는 해당 기기의 공개 키를 직접 확인한 후, 백업을 복원한 서버 사용자로 `~/.local/bin/avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY`를 실제 값으로 실행합니다. 새 기기의 **소유자 복구 키** 입력란에 최신 복구 키를 넣어 이력을 엽니다. 서버 업데이트 시에는 새 릴리스를 별도 폴더에 풀어 같은 사용자로 `sh install.sh`를 실행하고 서버를 다시 시작하세요.
@@ -174,6 +224,7 @@ printf '소유자 기기의 공개 키: '; read -r owner_public
 | --- | --- |
 | Windows Obsidian 1.14.5와 Debian | 두 독립 Vault에서 WebRTC Direct 최초 승인, 노트 생성·수정·이름 변경·삭제, 첨부·Canvas 왕복, 오프라인 충돌, 키 교체와 재시작 복구를 확인했습니다. arm64 서버도 Debian AArch64 에뮬레이션에서 실행했습니다. |
 | Galaxy S26+ AVF 실기기 | Debian 13 arm64 게스트의 일반 사용자로 0.1.1을 설치했습니다. 터미널이 전면에 있고 Obsidian이 백그라운드일 때 게스트의 관리 페이지 HTTP 200 응답과 WebRTC Direct UDP 리스너 기동을 확인했습니다. |
+| Galaxy S26+의 AVF에서 0.1.2로 업데이트 | 같은 DB·서명 키·인증서·Peer ID를 유지했습니다. 기존에 승인된 두 기기가 다시 연결해 업데이트 전 노트를 복호화했고 원본 내용 해시가 일치했습니다. |
 | Galaxy S26+, Android 17 클라이언트 제한 검증 | 같은 Wi-Fi에서 Galaxy Obsidian과 Windows Obsidian이 새 노트와 편집을 주고받았습니다. 휴대폰 쪽만 일시 정지한 동안에는 편집이 대기했고 재연결 후 반영됐습니다. 이 왕복 시험에서는 Android 호스트의 전용 경로에서 서버를 실행했고 서명된 HTTP로 Vault 암호문을 전송했습니다. |
 | Windows 클라이언트 → Wi-Fi → S26+ AVF | 별도로 승인한 Windows Obsidian Vault 두 개가 노트와 편집을 주고받았고 양쪽 내용 해시가 일치했습니다. Android 게이트웨이가 원래 인증서와 Peer ID를 유지한 채 Debian에 UDP를 전달했습니다. 휴대폰 Obsidian은 이 Vault에 가입하지 않은 상태였습니다. |
 | 서로 다른 시간에 연 클라이언트 | Windows의 WSL Debian 서버에서 B만 열어 생성·수정을 전송했고, B를 완전히 종료한 뒤 A만 열어 두 변경을 받았습니다. 각 Vault에 미리 있던 노트도 보존됐습니다. |

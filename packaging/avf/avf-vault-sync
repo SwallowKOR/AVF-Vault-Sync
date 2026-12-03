@@ -7,6 +7,9 @@ usage() {
 Usage
   avf-vault-sync start [GUEST_IPV4 [UDP_PORT]]
   avf-vault-sync identity
+  avf-vault-sync doctor
+  avf-vault-sync logs [--follow]
+  avf-vault-sync backup [EXISTING_PRIVATE_DIRECTORY]
   avf-vault-sync version
   avf-vault-sync check
   avf-vault-sync update
@@ -32,7 +35,9 @@ if [ "$#" -gt 0 ]; then shift; fi
 case "$action" in
     help|-h|--help) usage; exit 0 ;;
     start) [ "$#" -le 2 ] || { usage >&2; exit 2; } ;;
-    identity|version|check|update) [ "$#" -eq 0 ] || { usage >&2; exit 2; } ;;
+    identity|version|check|update|doctor) [ "$#" -eq 0 ] || { usage >&2; exit 2; } ;;
+    logs) [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = --follow ]; } || { usage >&2; exit 2; } ;;
+    backup) [ "$#" -le 1 ] || { usage >&2; exit 2; } ;;
     auto-update|service) [ "$#" -eq 1 ] || { usage >&2; exit 2; } ;;
     owner) [ "$#" -eq 2 ] || { usage >&2; exit 2; } ;;
     recover-owner) [ "$#" -eq 3 ] || { usage >&2; exit 2; } ;;
@@ -52,6 +57,12 @@ case "${XDG_DATA_HOME:-}" in
     *) data_root="${HOME:?Set HOME to your home directory.}/.local/share" ;;
 esac
 state="$data_root/avf-vault-sync"
+case "$action" in
+    backup) exec "$program" backup -db "$state/server.sqlite" -out "${1:-$HOME}" ;;
+    doctor|logs)
+        [ ! -L "$state" ] || fail 'Unexpected data directory type.'
+        exec "$program" "$action" -db "$state/server.sqlite" "$@" ;;
+esac
 [ ! -L "$state" ] || fail "Check the symbolic link at the data directory path $state."
 install -d -m 700 -- "$state"
 db="$state/server.sqlite"

@@ -2,6 +2,19 @@ export type Language = "ko" | "en";
 export type Copy = string | number | (() => string);
 
 const vocabulary = {
+  diagnostics: ["진단", "Diagnostics"],
+  healthSummary: ["최근 기기 보고", "Latest device reports"],
+  staleReports: ["90초 이상 지난 보고", "Reports over 90 seconds old"],
+  heldChanges: ["크기 때문에 보류된 파일", "Oversized files held"],
+  conflicts: ["충돌 안내", "Conflict notices"],
+  followUp: ["확인할 항목", "What to check"],
+  checkClient: ["해당 기기에서 Obsidian을 열고 노트 상단의 상태를 누르세요. 서버까지의 네트워크 경로와 최근 성공 시각을 확인할 수 있습니다.", "Open Obsidian on the affected device and select the status above a note. Check its connection and last successful sync."],
+  checkMode: ["기기 현황에서 일시 정지와 설정 버전을 확인하세요. 해당 클라이언트가 다시 연결되면 새 설정을 받습니다.", "Check the pause controls and the requested settings revision in Devices. The client receives its settings when it reconnects."],
+  checkQueue: ["대기 중인 기기에서 폴더·파일 종류 규칙을 확인하고 지금 동기화를 누르세요. 크기로 보류된 파일은 원본을 보관하고 지원되는 크기를 확인하세요.", "Review folder and file type rules and use Sync now on the device with pending changes. Keep the originals of oversized files and check the supported size."],
+  checkConflicts: ["기기에서 충돌 사본과 원본을 열어 원하는 편집 내용을 정리하세요.", "Open the conflict copy and original on the device and reconcile the edits you want to keep."],
+  checkRoundTrip: ["연결을 확인하려면 포함된 폴더에 새 테스트 노트를 쓰고 다른 승인 기기에서 받아 보세요.", "To verify the connection, write a new test note in an included folder and open it on another approved device."],
+  safeReportHelp: ["공유용 JSON에는 연결 방식과 개수만 들어갑니다. 마지막 보고 이후의 변경은 기기가 다시 보고할 때 반영됩니다.", "The shareable JSON contains the connection type and counts. Changes since the last report appear when the device reports again."],
+  downloadReport: ["익명 진단 요약 다운로드", "Download anonymous summary"],
   fileTypes: ["파일 종류", "File types"],
   markdown: ["Markdown 노트", "Markdown notes"],
   canvas: ["Canvas 파일", "Canvas files"],

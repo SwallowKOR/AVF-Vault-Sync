@@ -53,6 +53,7 @@ var (
 )
 
 type service struct {
+	health    *healthMonitor
 	db        *sql.DB
 	key       *ecdsa.PrivateKey
 	serverKey string

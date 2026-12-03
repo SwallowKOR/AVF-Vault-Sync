@@ -8,12 +8,15 @@ import { ObsidianFiles } from "./vault-io";
 import { AttachmentStore } from "./blobs/store";
 import { ControlPanel, redrawForLanguage, renderControls } from "./panel";
 import { BrowserConsole } from "./console";
+import { LocalDiagnostics, type DiagnosticSnapshot, type Phase } from "./diagnostics";
+import { DiagnosticPanel } from "./diagnostics-panel";
+import { NoteStatus } from "./note-status";
 import { readLanguage, uiText, type Language } from "./i18n";
 import { displayError } from "./error-messages";
 import { decodeSettings, decodeStatus, defaultSettings, encodeSettings, encodeStatus, parseSettings, syncDelay, type AppliedPolicy, type FleetSettings, type FleetStatus } from "./fleet";
 
 export type Connection = { address: string; serverKey: string; vault: string; owner: string };
-type Profile = { slot: string; paused: boolean; contact?: Connection; role?: string; lastOK?: string; fleet?: AppliedPolicy; language?: Language };
+type Profile = { slot: string; paused: boolean; contact?: Connection; role?: string; lastOK?: string; fleet?: AppliedPolicy; language?: Language; showNoteStatus?: boolean };
 const profileKey = "avf-vault-sync-profile-v1";
 
 export default class AVFSync extends Plugin {
@@ -35,6 +38,10 @@ export default class AVFSync extends Plugin {
   private probeFleetAfter = 0;
   private statusBar!: HTMLElement;
   private languageListeners = new Set<() => void>();
+  private statusListeners = new Set<() => void>();
+  private diagnosticLog = new LocalDiagnostics();
+  private indicators?: NoteStatus;
+  private diagnosticView?: DiagnosticPanel;
   lastError = "";
   private vaultKey?: string;
 
@@ -94,13 +101,22 @@ export default class AVFSync extends Plugin {
 
   private async initialize() {
     const vault = this.app.vault;
+    this.indicators = new NoteStatus(this);
+    const updateViews = () => this.indicators?.update();
+    this.registerEvent(this.app.workspace.on("file-open", updateViews));
+    this.registerEvent(this.app.workspace.on("layout-change", updateViews));
+    this.registerEvent(this.app.workspace.on("active-leaf-change", updateViews));
+    updateViews();
     const changed = (path: string, old?: string) => {
       if (!this.engine) return;
       const now = this.files.includes(path);
       const before = old !== undefined && this.files.includes(old);
       if (!now && !before) return;
       const observation = this.engine.observe(now ? path : old!, now && before ? old : undefined);
-      void observation.then(() => this.schedule()).catch(e => this.report(e));
+      void observation.then(() => {
+        if (this.engine?.noteState(path) === "pending" && this.engine.status().pending) this.diagnosticLog.record("queued");
+        this.schedule();
+      }).catch(e => this.report(e));
     };
     const rescan = () => {
       if (this.engine) void this.engine.reconcile().then(() => this.schedule()).catch(e => this.report(e));
@@ -128,6 +144,46 @@ export default class AVFSync extends Plugin {
   publicCard() { return deviceCard(this.keys); }
   secretName(kind: string) { return "avf-sync-" + this.profile.slot + "-" + kind; }
   saveProfile() { this.app.saveLocalStorage(profileKey, this.profile); }
+
+  onStatusChange(callback: () => void) {
+    this.statusListeners.add(callback);
+    return () => { this.statusListeners.delete(callback); };
+  }
+
+  get showNoteStatus() { return this.profile.showNoteStatus !== false; }
+  setShowNoteStatus(visible: boolean) {
+    this.profile.showNoteStatus = visible;
+    this.saveProfile(); this.indicators?.update();
+  }
+  openDiagnostics() {
+    if (this.diagnosticView) return;
+    this.diagnosticView = new DiagnosticPanel(this,() => { this.diagnosticView = undefined; });
+    this.diagnosticView.open();
+  }
+
+  private devicePhase(): Phase {
+    if (this.profile.paused) return "localPause";
+    if (this.profile.fleet?.settings.mode === "paused") return "remotePause";
+    if (!this.engine) return "unapproved";
+    if (this.syncing) return "syncing";
+    if (this.diagnosticLog.issue) return "failed";
+    if (this.engine.status().pending || !this.profile.lastOK) return "pending";
+    return "complete";
+  }
+  notePhase(file: TFile): Phase {
+    const state = this.devicePhase();
+    if (state === "unapproved" || state === "localPause" || state === "remotePause") return state;
+    if (!this.files.includedNote(file)) return "excluded";
+    const note = this.engine!.noteState(file.path);
+    if (state === "failed") return "failed";
+    if (state === "syncing" && note === "pending") return "syncing";
+    return note;
+  }
+  diagnosticSnapshot(): DiagnosticSnapshot {
+    const s = this.engine?.status(), log = this.diagnosticLog;
+    return {version:this.manifest.version,phase:this.devicePhase(),pending:s?.pending ?? 0,cursor:s?.cursor ?? 0,
+      conflicts:s?.conflicts.length ?? 0,lastSuccess:this.profile.lastOK ?? null,issue:log.issue,retries:log.retries,events:[...log.events]};
+  }
 
   get language(): Language { return readLanguage(this.profile?.language); }
 
@@ -215,6 +271,7 @@ export default class AVFSync extends Plugin {
     this.app.secretStorage.setSecret(this.secretName("vault"), key);
     this.vaultKey = key;
     this.profile.role = role;
+    this.diagnosticLog.record("approved");
     this.saveProfile();
     if (!this.engine) await this.startEngine();
   }
@@ -292,6 +349,10 @@ export default class AVFSync extends Plugin {
     this.profile.fleet = {settings,nextRun,revision:previous.revision};
     await this.engine!.reconcile();
     this.profile.fleet.revision = version;
+    if (previous.settings.mode !== settings.mode) {
+      if (settings.mode === "paused") this.diagnosticLog.record("remotePause");
+      else if (previous.settings.mode === "paused") this.diagnosticLog.record("resumed");
+    }
     this.saveProfile();
     this.schedule();
   }
@@ -388,6 +449,7 @@ export default class AVFSync extends Plugin {
   }
 
   setPaused(paused: boolean) {
+    if (this.profile.paused !== paused) this.diagnosticLog.record(paused ? "localPause" : "resumed");
     this.profile.paused = paused;
     this.saveProfile();
     if (paused) { this.cancelTimer(); this.disconnect(); }
@@ -422,6 +484,7 @@ export default class AVFSync extends Plugin {
     if (!this.engine || !this.active || this.profile.paused || this.syncing) return;
     this.syncing = true;
     this.requested = false;
+    if (this.diagnosticLog.issue) this.diagnosticLog.retry();
     try {
       await this.heartbeat(false);
       if (!this.active || this.profile.paused || this.policy.settings.mode === "paused") {
@@ -436,6 +499,7 @@ export default class AVFSync extends Plugin {
           this.saveProfile();
         }
       }
+      this.diagnosticLog.record("syncing"); this.refresh();
       try { await this.engine.sync(); }
       catch (e) {
         if (!(e instanceof Error && e.message === "epoch_mismatch") || !this.client || !this.profile.contact) throw e;
@@ -443,6 +507,7 @@ export default class AVFSync extends Plugin {
         await this.engine.sync();
       }
       this.profile.lastOK = new Date().toISOString();
+      this.diagnosticLog.success();
       this.lastError = "";
       this.saveProfile();
       this.watch();
@@ -477,9 +542,14 @@ export default class AVFSync extends Plugin {
       + " · " + uiText(this.language, "위치") + " " + (s?.cursor ?? 0);
   }
 
-  private refresh() { this.statusBar?.setText("AVF · " + this.summary()); }
+  private refresh() {
+    this.statusBar?.setText("AVF · " + this.summary());
+    this.indicators?.update();
+    for (const update of this.statusListeners) update();
+  }
   report(e: unknown) {
     this.lastError = e instanceof Error ? e.message : String(e);
+    this.diagnosticLog.failure(e);
     this.refresh();
   }
   get errorText() { return displayError(this.lastError, this.language); }
@@ -492,6 +562,9 @@ export default class AVFSync extends Plugin {
   onunload() {
     this.active = false;
     this.languageListeners.clear();
+    this.indicators?.close(); this.indicators = undefined;
+    this.diagnosticView?.close();
+    this.statusListeners.clear(); this.diagnosticLog = new LocalDiagnostics();
     this.cancelTimer();
     void this.browserConsole?.stop();
     this.disconnect();

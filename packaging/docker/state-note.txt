@@ -1,0 +1,1 @@
+This directory holds the AVF sync database and server identity. Back up the complete volume with the server stopped.
