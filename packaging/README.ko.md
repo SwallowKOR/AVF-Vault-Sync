@@ -2,7 +2,11 @@
 
 [English](./README.md) · 한국어
 
+**이 프로젝트는 Google의 Android Virtualization Framework(AVF)를 사용합니다. 서버는 Android 휴대폰의 AVF 안에서 실행되는 Debian arm64 게스트에서만 운영하는 것을 전제로 설계했습니다.** 기준 기기는 Galaxy S26+입니다. 태블릿과 컴퓨터에는 Obsidian 플러그인을 설치해 이 서버에 연결합니다. 휴대폰의 Obsidian을 닫아도 AVF 게스트가 실행 중이고 네트워크로 연결되면 다른 기기끼리 동기화할 수 있습니다. [Android 공식 AVF 문서](https://source.android.com/docs/core/virtualization/usecases)
+
 노트북에서 쓴 노트를 휴대폰에서 열고 이어서 편집하세요. Obsidian 플러그인 **AVF Vault Sync**가 기기들을 직접 운영하는 로컬 서버에 연결합니다. 파일 경로와 내용은 기기에서 암호화합니다. 미리 설치하면 인터넷 없이 기기를 처음 승인하고 동기화할 수 있습니다.
+
+**Galaxy S26+ 한 대에서 제한적으로 검증했습니다.** Wi-Fi에서 휴대폰과 Windows의 두 Vault가 폰의 AVF 서버를 통해 편집을 주고받았고, 폰은 동기화를 재개한 뒤 최신 편집을 받았습니다. 장시간 백그라운드 가동, 화면 잠금 후 복구, 인터넷을 끈 핫스팟은 아직 검증하지 않았습니다. [검증 결과](#검증-결과와-소스-빌드)
 
 1. 서버를 실행하고 첫 기기의 플러그인에 서버가 표시한 소유자 설정 코드를 붙여 넣습니다.
 2. 소유자 기기의 공개 접속 정보를 두 번째 기기에 전달하고, 두 번째 기기의 카드를 Obsidian 안에서 승인합니다.
@@ -102,7 +106,7 @@ AVF_GATEWAY=휴대폰_IPv4:7777 ~/.local/bin/avf-vault-sync start 게스트_IPv4
 
 ## Obsidian 플러그인 설치
 
-**AVF Vault Sync**의 공식 커뮤니티 페이지가 공개됐고, 0.1.4는 차단 오류 없이 공식 자동검사를 마쳤습니다. 2026년 12월 3일 새 Windows Obsidian 1.14.5 Vault의 커뮤니티 플러그인 검색에는 아직 결과가 없었습니다. 앱 목록에 반영될 때까지 아래 BRAT 또는 수동 ZIP으로 설치할 수 있습니다. [Obsidian 공식 커뮤니티 항목](https://community.obsidian.md/plugins/avf-vault-sync)
+**AVF Vault Sync**의 공식 커뮤니티 페이지가 공개됐고, 0.1.5의 공식 자동검사가 완료됐습니다. 2026년 12월 3일 새 Windows Obsidian 1.14.5 Vault의 커뮤니티 플러그인 검색에는 아직 결과가 없었습니다. 아래 저장소 주소로 BRAT에서 0.1.5를 설치했고, Obsidian을 재시작한 뒤에도 플러그인이 작동했습니다. 수동 설치용 ZIP도 제공합니다. [Obsidian 공식 커뮤니티 항목](https://community.obsidian.md/plugins/avf-vault-sync)
 
 Obsidian 안에서 GitHub 배포본을 설치하려면 커뮤니티 플러그인에서 **BRAT**를 설치·활성화하고 BRAT 설정에서 **Add beta plugin**을 선택해 `https://github.com/SwallowKOR/AVF-Vault-Sync`를 입력하세요. 설치된 **AVF Vault Sync**를 활성화합니다. 내려받을 때는 인터넷 연결이 필요하며, 미리 복사한 파일로 설치하려면 아래 절차를 사용합니다. [BRAT 안내](https://github.com/TfTHacker/obsidian42-brat)
 
@@ -168,13 +172,13 @@ printf '소유자 기기의 공개 키: '; read -r owner_public
 
 **기존 노트로 사용하기 전에** Vault를 별도 백업하고 빈 테스트 Vault에서 먼저 왕복을 확인하세요. 다른 기기에서 바로 받아야 할 변경이 있다면 보내는 기기의 전송이 끝난 뒤 앱을 닫으세요. 충돌을 정리할 때는 양쪽 내용을 모두 확인하세요. 소유자의 최신 복구 키는 서버 백업과 별도의 비공개 위치에 보관합니다.
 
-## Linux에서 Docker로 실행하기
+## AVF 게스트 안에서 Docker로 실행하기
 
-Docker Engine과 Compose v2가 있는 Linux 호스트에서 사용할 수 있습니다. Galaxy Debian에 직접 설치하는 방법은 위에 따로 있습니다. 호스트에 맞는 `avf-vault-sync-docker-linux-amd64.tar.gz` 또는 `avf-vault-sync-docker-linux-arm64.tar.gz`와 `SHA256SUMS`를 받고 새 폴더에 두세요. 아래 예시는 amd64입니다. 키트 안의 바이너리로 빈 베이스 이미지에서 빌드하므로 인터넷 없이 설치할 수 있습니다.
+AVF 게스트에서 Docker Engine과 Compose v2를 실행할 수 있을 때 선택하는 방식입니다. Galaxy S26+ 실기기에서는 위의 Debian 직접 설치 방식으로 검증했습니다. AVF용 `avf-vault-sync-docker-linux-arm64.tar.gz`와 `SHA256SUMS`를 새 폴더에 받으세요. 별도의 amd64 키트는 다른 Linux 장비에서 개발·검증할 때 사용합니다. 키트 안의 바이너리로 인터넷 없이 빌드할 수 있습니다.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS &&
-tar -xzf avf-vault-sync-docker-linux-amd64.tar.gz &&
+tar -xzf avf-vault-sync-docker-linux-arm64.tar.gz &&
 cd avf-vault-sync-docker
 export AVF_BIND_IP=호스트_IPv4
 sh docker-sync.sh pair
@@ -222,11 +226,15 @@ XDG_DATA_HOME="$restore_root" ~/.local/bin/avf-vault-sync identity
 
 새 소유자 기기로 복원할 때는 해당 기기의 공개 키를 직접 확인한 후, 백업을 복원한 서버 사용자로 `~/.local/bin/avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY`를 실제 값으로 실행합니다. 새 기기의 **소유자 복구 키** 입력란에 최신 복구 키를 넣어 이력을 엽니다. 서버 업데이트 시에는 새 릴리스를 별도 폴더에 풀어 같은 사용자로 `sh install.sh`를 실행하고 서버를 다시 시작하세요.
 
+## 검증 결과와 소스 빌드
+
 | 환경 | 확인한 결과 |
 | --- | --- |
+| Galaxy S26+ 한 대에서 AVF 서버와 Android Obsidian을 함께 실행하고 Windows를 Wi-Fi로 연결 | Windows에서 편집한 뒤 휴대폰에서 Obsidian을 열자 같은 폰의 AVF에 저장된 노트를 받았습니다. 폰에서 편집한 내용은 PC 한 대의 독립된 Windows Vault 두 곳에 도착했습니다. 폰 플러그인만 일시정지한 동안에도 Windows끼리 계속 동기화했고, 재개하자 폰도 최신 편집을 받았습니다. 매 단계에서 SHA-256 해시가 일치했습니다. Android는 WebRTC Direct로 Debian에 직접 연결했고, Windows는 폰의 UDP 게이트웨이를 거쳐 같은 서버에 연결했습니다. |
 | Windows Obsidian 1.14.5와 Debian | 두 독립 Vault에서 WebRTC Direct 최초 승인, 노트 생성·수정·이름 변경·삭제, 첨부·Canvas 왕복, 오프라인 충돌, 키 교체와 재시작 복구를 확인했습니다. arm64 서버도 Debian AArch64 에뮬레이션에서 실행했습니다. |
 | Galaxy S26+ AVF 실기기 | Debian 13 arm64 게스트의 일반 사용자로 0.1.1을 설치했습니다. 터미널이 전면에 있고 Obsidian이 백그라운드일 때 게스트의 관리 페이지 HTTP 200 응답과 WebRTC Direct UDP 리스너 기동을 확인했습니다. |
 | Galaxy S26+의 AVF에서 0.1.2로 업데이트 | 같은 DB·서명 키·인증서·Peer ID를 유지했습니다. 기존에 승인된 두 기기가 다시 연결해 업데이트 전 노트를 복호화했고 원본 내용 해시가 일치했습니다. |
+| Galaxy S26+의 AVF에서 0.1.4로 업데이트 | 별도로 승인한 Windows Obsidian 테스트 Vault 두 개가 재연결해 기존 노트를 읽었고 서버 진단도 통과했습니다. 온라인 백업을 새 폴더에 복원해 원래 서버 신원·기기 승인·암호화 이력을 확인했습니다. 다른 Android 앱이 전면에 있는 동안에도 게이트웨이를 통해 원래 서버 신원으로 응답을 받았습니다. |
 | Galaxy S26+, Android 17 클라이언트 제한 검증 | 같은 Wi-Fi에서 Galaxy Obsidian과 Windows Obsidian이 새 노트와 편집을 주고받았습니다. 휴대폰 쪽만 일시 정지한 동안에는 편집이 대기했고 재연결 후 반영됐습니다. 이 왕복 시험에서는 Android 호스트의 전용 경로에서 서버를 실행했고 서명된 HTTP로 Vault 암호문을 전송했습니다. |
 | Windows 클라이언트 → Wi-Fi → S26+ AVF | 별도로 승인한 Windows Obsidian Vault 두 개가 노트와 편집을 주고받았고 양쪽 내용 해시가 일치했습니다. Android 게이트웨이가 원래 인증서와 Peer ID를 유지한 채 Debian에 UDP를 전달했습니다. 휴대폰 Obsidian은 이 Vault에 가입하지 않은 상태였습니다. |
 | 서로 다른 시간에 연 클라이언트 | Windows의 WSL Debian 서버에서 B만 열어 생성·수정을 전송했고, B를 완전히 종료한 뒤 A만 열어 두 변경을 받았습니다. 각 Vault에 미리 있던 노트도 보존됐습니다. |

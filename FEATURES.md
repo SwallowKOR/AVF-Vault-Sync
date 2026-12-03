@@ -2,6 +2,8 @@
 
 [Korean](FEATURES.ko.md) · [Install and update](README.md)
 
+The intended server environment is exclusively an Android AVF guest. Google’s Android Virtualization Framework runs Debian arm64 on the host phone. Each tablet, computer or phone connects through its own Obsidian plugin.
+
 Each Obsidian installation has its own device identity, local files and change queue. Devices in the same remote vault exchange changes through the server. The plugin opens and encrypts files on each device. The server checks access and keeps the encrypted history in SQLite. With the software installed and a working local route, approval and sync can run offline.
 
 ## Connect and approve devices

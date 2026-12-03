@@ -2,7 +2,11 @@
 
 English · [Korean](./README.ko.md)
 
+**This project uses Google’s Android Virtualization Framework (AVF). Its only intended server deployment is a Debian arm64 guest running under AVF on an Android phone.** The reference device is the Galaxy S26+. Tablets and computers run the Obsidian plugin and connect to that server. They can sync while the phone’s Obsidian app is closed, as long as the AVF guest is running and reachable. [Android documentation on AVF](https://source.android.com/docs/core/virtualization/usecases)
+
 Self-host Obsidian sync on your local network. Write a note on your laptop and open it on your phone. **AVF Vault Sync** connects both devices to your own server and encrypts paths and contents before sending changes. Once installed, the server and plugin work offline, including when approving a new device.
+
+**Tested on one Galaxy S26+.** On Wi-Fi, the phone and two Windows vaults exchanged edits through the phone’s AVF server. The phone also caught up after a pause. Long-term background operation, screen-lock recovery and a hotspot with internet turned off still need testing. [Verification results](#verification-and-source-builds)
 
 1. Start the server and paste its first-owner setup code into the plugin on your first device.
 2. Share that device's public connection details with the second device, then approve its device card inside Obsidian.
@@ -102,7 +106,7 @@ Automatic updates are opt-in. They require a running Debian user systemd manager
 
 ## Install the Obsidian plugin
 
-The official **AVF Vault Sync** page is public. The directory finished scanning 0.1.4 with no blocking errors. On December 3, 2026, a fresh Windows Obsidian 1.14.5 vault still returned no result in Community plugins. Until your app receives the catalog entry, use BRAT or the manual ZIP below. [Obsidian Community listing](https://community.obsidian.md/plugins/avf-vault-sync)
+The official **AVF Vault Sync** page is public. The directory completed its review of release 0.1.5. On December 3, 2026, a fresh Windows Obsidian 1.14.5 vault still returned no result in Community plugins. BRAT installed 0.1.5 from the repository below, and the plugin stayed active after restarting Obsidian. A manual ZIP is also available. [Obsidian Community listing](https://community.obsidian.md/plugins/avf-vault-sync)
 
 Use **Obsidian 1.11.5 or later** and start with a new empty test vault on each device. To install the GitHub release from inside Obsidian, enable **BRAT** from Community plugins, open its settings, choose **Add beta plugin**, and enter `https://github.com/SwallowKOR/AVF-Vault-Sync`. Then enable **AVF Vault Sync**. BRAT needs internet for the download. The manual method below also works with files you copied before going offline. [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat)
 
@@ -166,13 +170,13 @@ Select the status above an open Markdown note. **Local baseline** marks a file t
 
 **Before using existing notes.** Make a separate backup of your vault. Use a fresh test vault for the first round trip. Allow pending changes to reach the server before closing a client that other devices depend on. Keep both copies when reviewing a conflict. Store the owner's current recovery key privately and separately from the server backup.
 
-## Optional Docker deployment on Linux
+## Optional Docker in the AVF guest
 
-Use this on a Linux host with Docker Engine and Compose v2. The Galaxy Debian installer above works independently. Download the container kit matching the host architecture, `avf-vault-sync-docker-linux-amd64.tar.gz` or `avf-vault-sync-docker-linux-arm64.tar.gz`, plus `SHA256SUMS`. Open a new directory containing only the downloaded files. The example uses amd64. The kit builds from its included binary with an empty base image and can be installed offline.
+Use this option only if your AVF guest can run Docker Engine and Compose v2. The direct Debian installer above is the tested path on the Galaxy S26+. For an AVF guest, download `avf-vault-sync-docker-linux-arm64.tar.gz` and `SHA256SUMS` into a new directory. The amd64 kit is provided for development and testing on a separate Linux machine. The kit builds offline from the included binary.
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS &&
-tar -xzf avf-vault-sync-docker-linux-amd64.tar.gz &&
+tar -xzf avf-vault-sync-docker-linux-arm64.tar.gz &&
 cd avf-vault-sync-docker
 export AVF_BIND_IP=HOST_IPV4
 sh docker-sync.sh pair
@@ -226,9 +230,11 @@ After updating, use Ctrl+C and `start` for the foreground server, or `service st
 
 | Environment | Observed result |
 | --- | --- |
+| Galaxy S26+ hosting the server and running the Android client, with Windows on Wi-Fi | The phone opened Obsidian after a Windows edit and received the saved note from its own AVF guest. An edit on the phone reached two independent Windows vaults on one PC. While only the phone plugin was paused, the Windows vaults continued syncing. On resume the phone received their latest edit. SHA-256 hashes matched at each step. Android connected directly to Debian over WebRTC Direct. Windows reached the same Debian server through the phone’s UDP gateway. |
 | Windows Obsidian 1.14.5 and Debian | Two independent vaults exchanged notes, renames, deletions, attachments and Canvas files over WebRTC Direct. Initial approval, offline conflicts, key rotation and restart recovery passed. The arm64 build also ran under Debian AArch64 emulation. |
 | Galaxy S26+, AVF guest | Installed the 0.1.1 release as a regular user in Debian 13 arm64. With Terminal in front and Obsidian in the background, the guest’s management page returned HTTP 200 and its WebRTC Direct UDP listener opened. |
 | Galaxy S26+, AVF upgrade to 0.1.2 | Kept the same database, signing key, certificate and peer ID. Two previously approved clients reconnected and decrypted the pre-upgrade note with the original content hash. |
+| Galaxy S26+, AVF upgrade to 0.1.4 | Two previously approved Windows clients reconnected and read the original note. Server diagnostics passed. An online backup was verified and restored to a new directory with the original server identity, device approvals and encrypted history. The gateway also returned a pinned server response while another Android app was in front. |
 | Galaxy S26+, Android 17, limited client verification | Galaxy Obsidian and Windows Obsidian exchanged a new note and an edit over Wi-Fi. Pausing only the phone held an edit until reconnect. The server for this round trip ran in an Android host test directory using signed HTTP and encrypted vault data. |
 | Windows clients on Wi-Fi → S26+ AVF | Two separately approved Windows Obsidian vaults exchanged a note and an edit, with matching content hashes. The Android gateway forwarded UDP to Debian using its original certificate and peer ID. The phone's Obsidian was not enrolled in this vault. |
 | Clients opened at different times | With a Debian server on Windows/WSL, only B was open while uploading a new note and an edit. After B exited, only A opened and received both. Existing local notes in both vaults were preserved. |
