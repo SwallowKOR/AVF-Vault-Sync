@@ -231,6 +231,7 @@ XDG_DATA_HOME="$restore_root" ~/.local/bin/avf-vault-sync identity
 | 환경 | 확인한 결과 |
 | --- | --- |
 | Galaxy S26+ 한 대에서 AVF 서버와 Android Obsidian을 함께 실행하고 Windows를 Wi-Fi로 연결 | Windows에서 편집한 뒤 휴대폰에서 Obsidian을 열자 같은 폰의 AVF에 저장된 노트를 받았습니다. 폰에서 편집한 내용은 PC 한 대의 독립된 Windows Vault 두 곳에 도착했습니다. 폰 플러그인만 일시정지한 동안에도 Windows끼리 계속 동기화했고, 재개하자 폰도 최신 편집을 받았습니다. 매 단계에서 SHA-256 해시가 일치했습니다. Android는 WebRTC Direct로 Debian에 직접 연결했고, Windows는 폰의 UDP 게이트웨이를 거쳐 같은 서버에 연결했습니다. |
+| Galaxy S26+의 Android 플러그인을 0.1.2에서 0.1.5로 업데이트 | 기존 기기 승인이 유지됐고 같은 Vault 키로 기존 노트를 열었습니다. 폰에서 새로 작성한 노트는 Windows Vault 두 곳에 도착했고, Windows의 답장도 폰에 반영됐습니다. 별도 시험에서는 폰의 Obsidian 화면을 나간 사이 Windows끼리 노트와 답장을 주고받았습니다. Android 프로세스는 살아 있었고, 폰에서 다시 Vault를 열었을 때 마지막 Windows 편집과 파일 해시가 같았습니다. |
 | Windows Obsidian 1.14.5와 Debian | 두 독립 Vault에서 WebRTC Direct 최초 승인, 노트 생성·수정·이름 변경·삭제, 첨부·Canvas 왕복, 오프라인 충돌, 키 교체와 재시작 복구를 확인했습니다. arm64 서버도 Debian AArch64 에뮬레이션에서 실행했습니다. |
 | Galaxy S26+ AVF 실기기 | Debian 13 arm64 게스트의 일반 사용자로 0.1.1을 설치했습니다. 터미널이 전면에 있고 Obsidian이 백그라운드일 때 게스트의 관리 페이지 HTTP 200 응답과 WebRTC Direct UDP 리스너 기동을 확인했습니다. |
 | Galaxy S26+의 AVF에서 0.1.2로 업데이트 | 같은 DB·서명 키·인증서·Peer ID를 유지했습니다. 기존에 승인된 두 기기가 다시 연결해 업데이트 전 노트를 복호화했고 원본 내용 해시가 일치했습니다. |
@@ -238,6 +239,8 @@ XDG_DATA_HOME="$restore_root" ~/.local/bin/avf-vault-sync identity
 | Galaxy S26+, Android 17 클라이언트 제한 검증 | 같은 Wi-Fi에서 Galaxy Obsidian과 Windows Obsidian이 새 노트와 편집을 주고받았습니다. 휴대폰 쪽만 일시 정지한 동안에는 편집이 대기했고 재연결 후 반영됐습니다. 이 왕복 시험에서는 Android 호스트의 전용 경로에서 서버를 실행했고 서명된 HTTP로 Vault 암호문을 전송했습니다. |
 | Windows 클라이언트 → Wi-Fi → S26+ AVF | 별도로 승인한 Windows Obsidian Vault 두 개가 노트와 편집을 주고받았고 양쪽 내용 해시가 일치했습니다. Android 게이트웨이가 원래 인증서와 Peer ID를 유지한 채 Debian에 UDP를 전달했습니다. 휴대폰 Obsidian은 이 Vault에 가입하지 않은 상태였습니다. |
 | 서로 다른 시간에 연 클라이언트 | Windows의 WSL Debian 서버에서 B만 열어 생성·수정을 전송했고, B를 완전히 종료한 뒤 A만 열어 두 변경을 받았습니다. 각 Vault에 미리 있던 노트도 보존됐습니다. |
+
+이후 Wi-Fi 시험 중 게스트가 응답하지 않아 Windows 편집 한 건이 대기열에 남았습니다. USB 디버깅을 다시 연결했을 때 기존 테스트 서버 프로세스는 요청을 처리하지 않았고 Android 게이트웨이도 중지돼 있었습니다. 원래 데이터베이스와 키로 두 프로세스를 다시 시작하자 기존에 승인한 서버 신원으로 연결됐습니다. 대기하던 노트는 두 번째 Windows Vault와 폰에 도착했고 SHA-256 해시도 일치했습니다. 중단 원인은 확인되지 않았습니다.
 
 인터넷을 끈 핫스팟에서 AVF까지 연결하는 경로, Android 백그라운드 안정성, 화면 잠금 후 복구, 장시간 배터리 구동은 아직 검증하지 않았습니다. iOS·macOS·Linux용 Obsidian도 실기기 검증 전입니다.
 
