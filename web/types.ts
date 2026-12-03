@@ -5,6 +5,7 @@ export interface DeviceSettings {
   intervalSeconds: number;
   includeFolders: string[];
   excludeFolders: string[];
+  fileTypes?: ("markdown" | "canvas" | "attachment")[];
 }
 
 export interface Device {
@@ -23,6 +24,7 @@ export interface Device {
     error: string;
     conflicts: number;
     held: number;
+    fileTypesSupported?: true;
   };
 }
 

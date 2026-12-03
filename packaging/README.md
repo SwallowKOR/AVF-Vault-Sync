@@ -1,44 +1,108 @@
-# AVF Vault Sync
+# Self-hosted Obsidian sync
 
 English · [한국어](./README.ko.md)
 
-Sync notes, Canvas files and attachments between Obsidian vaults on a local network. Each device encrypts file paths and contents before sending changes to a Debian server. Once the software is installed, devices can complete first-time approval and reconnect without an internet account, external DNS or a relay.
+Write a note on your laptop and open it on your phone. **AVF Vault Sync** is the Obsidian plugin that connects those devices to a server you run on your own network. Devices encrypt paths and contents before sending changes. Once installed, the server and plugin work offline, including when approving a new device.
 
-This guide targets an arm64 Debian guest running under the Android Virtualization Framework (AVF) on a Galaxy S26+. **A hotspot client must be able to reach the Debian guest over UDP.** Windows Obsidian clients have been tested with a Debian server. Hotspot routing and operation while the phone is locked still need testing on an actual S26+.
+1. Start the server and paste its first-owner setup code into the plugin on your first device.
+2. Share that device's public connection details with the second device, then approve its device card inside Obsidian.
+3. Edit a note on your tablet and let it finish syncing. You can close the tablet and open Obsidian on your computer or phone later. Each client catches up from the server independently.
 
-## 1. Get the offline kit
+For schedules, file types, conflicts, recovery and limits, see the [feature and settings reference](./FEATURES.md).
 
-From **Releases → the version you want → Assets**, download `avf-vault-sync-debian-arm64.tar.gz` and `SHA256SUMS`. The archive contains the server, installer, Obsidian plugin ZIP and offline web console. A client device can also use the separate `avf-vault-sync-plugin.zip` asset. If you download or distribute the standalone web console, keep `admin.html` together with its accompanying `JS-NOTICES.txt`.
+## Install the server on the Galaxy first
 
-If you used **Code → Download ZIP**, extract the repository ZIP and open its `downloads/` directory. It contains the same server kit and a checksum file for that archive.
+Open **Terminal** on the Galaxy and wait for the Debian shell. On supported Android builds, enable **Linux development environment** in Developer options and complete the first-time image download if prompted. Android’s Virtualization Framework (AVF) runs the Debian guest separately from the phone’s Obsidian app. Run the commands below as your regular user **inside Debian**. [Android Linux development environment](https://source.android.com/docs/core/virtualization/usecases)
 
-Before going offline, set up the Debian guest on the phone and install Obsidian on each client. Copy the archive and its checksum file into an empty directory accessible from the **Debian guest terminal**. In that directory, run the following command and check that the archive name is followed by `OK`.
+### Automatic installation from GitHub
 
-```sh
-sha256sum --check --ignore-missing SHA256SUMS
-```
-
-## 2. Install and start the Debian server
-
-In the guest terminal, confirm that `uname -m` reports `aarch64` and `dpkg --print-architecture` reports `arm64`. Install the server under your regular Debian account.
+With internet available, paste this block into Debian. It downloads the release installer into a fresh temporary file and installs the stable arm64 server in your home directory.
 
 ```sh
-tar -xzf avf-vault-sync-debian-arm64.tar.gz && cd avf-vault-sync && sh install.sh
+installer=$(mktemp) &&
+curl -fsSL https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh -o "$installer" &&
+sh "$installer"
 ```
 
-If you are reading this guide inside the extracted kit, run `sh install.sh` from the directory containing the script. Then start the server under the same account.
+If Debian has no `curl`, use its APT downloader instead.
+
+```sh
+installer=$(mktemp -d)/install.sh &&
+/usr/lib/apt/apt-helper download-file https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh "$installer" &&
+sh "$installer"
+```
+
+### Manual installation, including offline
+
+Download `avf-vault-sync-debian-arm64.tar.gz` and `SHA256SUMS` from the same release. Copy them into a new directory you can open in Debian. The GitHub **Code → Download ZIP** also contains the offline kit and its checksum in `downloads/`. Open a terminal in that directory and run the whole block. [Release downloads](https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest)
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS &&
+tar -xzf avf-vault-sync-debian-arm64.tar.gz &&
+(cd avf-vault-sync && sh install.sh)
+```
+
+### Connect other devices when they cannot reach the guest
+
+First try the guest address directly. On the tested S26+ Wi-Fi setup, Android could reach Debian but the laptop could not. The optional **Android gateway** listens on one private phone address and sends WebRTC datagrams to one private guest address. The Debian server still terminates the connection, checks permissions and stores encrypted changes. The gateway needs no vault keys. Only use it on your own LAN or hotspot.
+
+1. On Debian run `hostname -I` to find the guest IPv4 address. Find the phone’s Wi-Fi IPv4 address in Android network details. When using its hotspot, use the phone’s hotspot gateway address shown by the connected client.
+2. On Windows, extract `avf-android-gateway.zip` from the release or offline kit into a new folder. Connect the phone over USB, enable USB debugging and approve this PC. Open PowerShell in that folder. Replace the two placeholders with numeric addresses. Pass `-Adb 'C:\path\to\adb.exe'` if ADB is outside PATH.
+
+```powershell
+.\install-gateway.ps1 -PhoneIP PHONE_IPV4 -GuestIP GUEST_IPV4
+```
+
+3. Start the Debian server using the gateway address for the setup code and public contact. Substitute the actual phone and guest addresses. The gateway and server default to UDP 7777.
+
+```sh
+AVF_GATEWAY=PHONE_IPV4:7777 ~/.local/bin/avf-vault-sync start GUEST_IPV4 7777
+```
+
+The client still checks Debian’s original certificate and peer ID. USB is used to install the gateway. Sync traffic travels over Wi-Fi. The helper prints commands to check and stop the gateway. After a phone reboot, rerun the helper. If the network changes, check both addresses and start the gateway with the current ones.
+
+### Start the server and connect your first device
+
+If the server is already running with the gateway command above, leave it open and continue to the plugin. For a directly reachable guest, start it with the following command.
 
 ```sh
 ~/.local/bin/avf-vault-sync start
 ```
 
-Keep the terminal open. The default sync port is **UDP 7777**. If the guest has multiple addresses, run `hostname -I` to list them. Use `~/.local/bin/avf-vault-sync start GUEST_IPV4 7777`, replacing `GUEST_IPV4` with the guest's numeric IPv4 address on the network used by your clients.
+Keep this first terminal open. Install the plugin as described below, then paste the private `AVF-OWNER-1.` code into your first Obsidian client. If Debian has several IPv4 addresses, run `hostname -I` and start with `~/.local/bin/avf-vault-sync start GUEST_IPV4 7777`, replacing `GUEST_IPV4` with the reachable numeric address. The terminal prints the WebRTC address, certificate fingerprint, peer ID and server public key.
 
-Save the **complete address** following `webrtc=` and the **server public key** following `serverKey=` in the startup output. The address includes the certificate fingerprint and Peer ID. Press `Ctrl+C` to stop the server cleanly. Starting it again with the same account and data directory retains its identity, approved devices and history.
+### Keep serving while the phone's Obsidian is closed
 
-## 3. Install the Obsidian plugin
+After first-owner setup, stop the foreground server with Ctrl+C. In the same Debian account, run the following to start the user service and enable it on future user-manager starts.
 
-Use **Obsidian 1.11.5 or later** and start with an empty test vault on each device. Install the plugin separately in each vault.
+```sh
+~/.local/bin/avf-vault-sync service enable
+~/.local/bin/avf-vault-sync service status
+```
+
+For an explicit guest address, custom port or gateway, supply those values when enabling the service. For example, use `AVF_GUEST_IPV4=GUEST_IPV4 AVF_UDP_PORT=7777 AVF_GATEWAY=PHONE_IPV4:7777 ~/.local/bin/avf-vault-sync service enable` with your numeric addresses.
+
+For a single session use `service start` and `service stop`. Use `service disable` to stop it and turn off automatic startup. On guests without a running systemd user manager, keep the foreground `start` command running. Phone Obsidian can stay closed in either mode. The guest must remain running and reachable while each client sends or receives. An edit queued on a closed client reaches the server when that client opens and reconnects. Android controls when the guest is suspended or stopped.
+
+### Check for updates or install them automatically
+
+Run each command separately. The updater verifies the downloaded kit and switches the installed program. The running server adopts it on its next restart. The server database, device approvals, keys and sync history remain in the same data directory. When installing a previously downloaded release offline, use the manual installation block in a **new** extraction directory under the same Debian user.
+
+Upgrading from 0.1.0 or 0.1.1? Run the online installer or install the new offline kit once under the original Debian user. The launcher will then have the following update commands.
+
+| Task | Debian command |
+| --- | --- |
+| Check the latest stable release | `~/.local/bin/avf-vault-sync check` |
+| Install the latest stable release now | `~/.local/bin/avf-vault-sync update` |
+| Enable automatic update checks and installation | `~/.local/bin/avf-vault-sync auto-update on` |
+| Show automatic update status | `~/.local/bin/avf-vault-sync auto-update status` |
+| Disable automatic updates | `~/.local/bin/avf-vault-sync auto-update off` |
+
+Automatic updates are opt-in. They require a running Debian user systemd manager and internet access to GitHub. The offline kit and manual update commands remain available on guests without a user manager. Synchronizing notes uses your own server.
+
+## Install the Obsidian plugin
+
+Use **Obsidian 1.11.5 or later** and start with a new empty test vault on each device. To install the GitHub release from inside Obsidian, enable **BRAT** from Community plugins, open its settings, choose **Add beta plugin**, and enter `https://github.com/SwallowKOR/self-hosted-obsidian-sync`. Then enable **AVF Vault Sync**. BRAT needs internet for the download. The manual method below also works with files you copied before going offline. [BRAT documentation](https://github.com/TfTHacker/obsidian42-brat)
 
 1. Inside the vault's configuration folder (normally `.obsidian/`), create `plugins/avf-vault-sync/`.
 2. Extract `avf-vault-sync-plugin.zip` directly into that directory. With the default layout, the entry point is `.obsidian/plugins/avf-vault-sync/main.js`. The same directory must contain `manifest.json` and `LICENSES.txt`.
@@ -46,9 +110,17 @@ Use **Obsidian 1.11.5 or later** and start with an empty test vault on each devi
 
 The plugin uses the Obsidian Vault API to read and write files and apply renames and deletions. Each installation generates its own device keys in Obsidian's secret storage and keeps its encrypted change queue in local IndexedDB. Use the release ZIP to install another device so that it gets a separate identity. Sync requires network access to the server you configure.
 
-## 4. Register the owner and approve another device
+## Register the owner and approve another device
 
-The current plugin controls are in Korean. The instructions below give the visible labels alongside their English meanings.
+In the AVF Vault Sync ribbon or plugin settings, select **언어 → English** for the English interface. The web console has its own language selector.
+
+**First device.** On the server's first interactive start, copy the private code beginning with `AVF-OWNER-1.`. Paste it into **Setup code or connection details** and select **Connect this device**. This enrolls the first owner and starts sync. The code is single-use and expires after ten minutes. The default remote vault ID is `personal`. For a new custom ID, start the server with `AVF_PAIR_VAULT=your-vault ~/.local/bin/avf-vault-sync start`.
+
+**Other devices.** On the owner device, use **Copy connection details**. Paste those public details into the same setup field on the new device and select **Connect this device**. Give its **device card** to the owner for approval in the plugin. On the new device select **Check approval and start sync**. Each device keeps its own identity. The private first-owner code is for the owner alone.
+
+**Everyday use.** Edit a note in an included folder while Obsidian is open. **Device management** shows pending changes, recent status and settings. Set a schedule or select **Sync now** on this device. Newly enrolled vaults record their existing files as a baseline. Existing files are not automatically bulk uploaded; editing a tracked file or creating a new note initiates a change. Remote deletes go to the receiving vault's trash. Start with copies if you are evaluating the plugin with existing notes.
+
+### Manual enrollment for an existing server
 
 On the device that will own the remote vault, copy **My device public key** (`내 기기 공개 키`). Choose a remote **vault ID** of 1–128 ASCII letters, digits, underscores or hyphens. Run these commands in a second Debian terminal under the server's account. If you have one terminal, stop the server, run the registration command, then start it again.
 
@@ -96,11 +168,19 @@ On the owner device, select **Show recovery key** (`복구 키 표시`). Store t
 
 To recover to a new owner device, verify its public key directly. Under the account holding the restored database, run `~/.local/bin/avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY` with the actual values. Enter the latest backup key in the new device's **Owner recovery key** (`소유자 복구 키`) field to open the history.
 
-To update the server, extract the new release into a separate directory, run `sh install.sh` as the same Debian user, and restart the server.
+After updating, use Ctrl+C and `start` for the foreground server, or `service stop` followed by `service start` for the managed server. Keep the same Debian user and data directory.
 
 ## Verification and source builds
 
-Two independent vaults in Windows Obsidian 1.14.5 were tested with a Debian server over WebRTC Direct. The tests covered initial approval, note creation, edits, renames, deletion, attachment and Canvas transfers, offline conflicts, key rotation and restart recovery. The Linux arm64 server binary passed the same workflow under AArch64 user-mode emulation on Debian. Physical S26+ AVF hotspot operation and the Android, iOS, macOS and Linux Obsidian clients still need device testing.
+| Environment | Observed result |
+| --- | --- |
+| Windows Obsidian 1.14.5 and Debian | Two independent vaults exchanged notes, renames, deletions, attachments and Canvas files over WebRTC Direct. Initial approval, offline conflicts, key rotation and restart recovery passed. The arm64 build also ran under Debian AArch64 emulation. |
+| Galaxy S26+, AVF guest | Installed the 0.1.1 release as a regular user in Debian 13 arm64. With Terminal in front and Obsidian in the background, the guest’s management page returned HTTP 200 and its WebRTC Direct UDP listener opened. |
+| Galaxy S26+, Android 17, limited client verification | Galaxy Obsidian and Windows Obsidian exchanged a new note and an edit over Wi-Fi. Pausing only the phone held an edit until reconnect. The server for this round trip ran in an Android host test directory using signed HTTP and encrypted vault data. |
+| Windows clients on Wi-Fi → S26+ AVF | Two separately approved Windows Obsidian vaults exchanged a note and an edit, with matching content hashes. The Android gateway forwarded UDP to Debian using its original certificate and peer ID. The phone's Obsidian was not enrolled in this vault. |
+| Clients opened at different times | With a Debian server on Windows/WSL, only B was open while uploading a new note and an edit. After B exited, only A opened and received both. Existing local notes in both vaults were preserved. |
+
+The WAN-off hotspot path into AVF, Android background stability, screen-lock recovery and prolonged battery operation remain unverified. iOS, macOS and Linux Obsidian clients also await physical testing.
 
 To rebuild the release from source, start at the repository root on a development machine with Go, Node.js, npm and Git.
 

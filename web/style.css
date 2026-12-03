@@ -36,6 +36,10 @@ code, .tech { font-family: "IBM Plex Mono", Consolas, ui-monospace, monospace; o
 .mark i:nth-child(2){width:20px;} .mark i:last-child{width:14px;}
 .top-actions { display: flex; align-items: center; gap: 14px; color:#cddfe0; font-size:.875rem; }
 .top-actions button { background: transparent; color: #fff; padding: 5px 9px; border: 1px solid #688087; border-radius: 5px; }
+.language-select { appearance:none; color:inherit; font:inherit; line-height:1.4; border:1px solid #81979a; border-radius:5px; padding:6px 25px 6px 9px; cursor:pointer; background:linear-gradient(45deg,transparent 50%,currentColor 50%) calc(100% - 12px) 52%/4px 4px no-repeat,linear-gradient(135deg,currentColor 50%,transparent 50%) calc(100% - 8px) 52%/4px 4px no-repeat; }
+.language-select option { background:white; color:var(--ink); }
+.dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.dialog-heading .language-select { flex:none; font-size:.875rem; }
 main { width: min(100%,1332px); padding: clamp(26px,4.5vw,62px) clamp(18px,4vw,58px) 70px; margin: auto; }
 .intro { display: grid; grid-template-columns: 1.07fr .93fr; min-height: 470px; max-width: 1060px; margin: min(7vh,64px) auto; border: 1px solid var(--edge); border-radius: 14px; overflow: hidden; background:white; }
 .intro-form { padding: clamp(26px,5vw,58px); align-self: center; }
@@ -129,5 +133,10 @@ dialog::backdrop { background:rgba(12,30,38,.54); }
   .card-head{padding:16px;} .card-body{padding:0 16px 16px;} .device-row{padding:12px 16px;}
   .line{align-items:flex-start; flex-direction:column;} .tab{font-size:.9rem;} .tabs{gap:19px;}
   .brand{gap:8px;} .brand-name{padding-left:8px;} .form-grid{grid-template-columns:1fr;}
+  .top-actions{gap:7px;}
 }
+@media(max-width:400px) { .brand-name { display:none; } }
 @media(prefers-reduced-motion:reduce){ * { transition:none !important; } }
+.file-types { display:flex; flex-wrap:wrap; gap:.5rem 1rem; border:1px solid var(--line); padding:.75rem; }
+.file-types label { display:inline-flex; align-items:center; gap:.4rem; }
+.file-types small { flex-basis:100%; }

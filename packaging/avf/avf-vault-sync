@@ -7,6 +7,11 @@ usage() {
 Usage
   avf-vault-sync start [GUEST_IPV4 [UDP_PORT]]
   avf-vault-sync identity
+  avf-vault-sync version
+  avf-vault-sync check
+  avf-vault-sync update
+  avf-vault-sync auto-update on|off|status
+  avf-vault-sync service start|stop|status|enable|disable
   avf-vault-sync owner VAULT_ID DEVICE_PUBLIC_KEY
   avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY
 
@@ -14,6 +19,10 @@ The start command listens for WebRTC Direct on the guest's IPv4 address.
 The default UDP port is 7777. The guest serves the management console at
 http://127.0.0.1:7878/manage/. Press Ctrl+C to stop the server. To resume
 with the same identity, restart it with the same user and data directory.
+On an interactive first start, paste the private setup code into Obsidian
+within 10 minutes. The default vault ID is personal. To choose another ID,
+run AVF_PAIR_VAULT=YOUR_ID avf-vault-sync start. Restart in a foreground
+terminal to renew an expired code for a vault that still has no owner.
 HELP
 }
 fail() { printf '%s\n' "$*" >&2; exit 1; }
@@ -23,13 +32,20 @@ if [ "$#" -gt 0 ]; then shift; fi
 case "$action" in
     help|-h|--help) usage; exit 0 ;;
     start) [ "$#" -le 2 ] || { usage >&2; exit 2; } ;;
-    identity) [ "$#" -eq 0 ] || { usage >&2; exit 2; } ;;
+    identity|version|check|update) [ "$#" -eq 0 ] || { usage >&2; exit 2; } ;;
+    auto-update|service) [ "$#" -eq 1 ] || { usage >&2; exit 2; } ;;
     owner) [ "$#" -eq 2 ] || { usage >&2; exit 2; } ;;
     recover-owner) [ "$#" -eq 3 ] || { usage >&2; exit 2; } ;;
     *) usage >&2; exit 2 ;;
 esac
 
-program=$(dirname -- "$(readlink -f -- "$0")")/avfsync-linux-arm64
+release_dir=$(dirname -- "$(readlink -f -- "$0")")
+case "$action" in
+    version) exec cat "$release_dir/VERSION" ;;
+    check|update) exec sh "$release_dir/update.sh" "$action" "$@" ;;
+    service|auto-update) exec sh "$release_dir/service.sh" "$action" "$@" ;;
+esac
+program="$release_dir/avfsync-linux-arm64"
 [ -x "$program" ] || fail 'The server executable is missing or cannot be run. Run sh install.sh from the extracted package.'
 case "${XDG_DATA_HOME:-}" in
     /*) data_root=$XDG_DATA_HOME ;;
@@ -45,6 +61,7 @@ case "$action" in
     recover-owner) exec "$program" recover-owner -db "$db" -vault "$1" -old-device "$2" -device "$3" ;;
 esac
 
+if [ "$#" -eq 0 ] && [ -n "${AVF_GUEST_IPV4:-}" ]; then set -- "$AVF_GUEST_IPV4"; fi
 if [ "$#" -eq 0 ]; then
     # hostname -I enumerates assigned addresses without querying an external DNS service.
     addresses=$(hostname -I | tr ' ' '\n' | awk '/^[0-9]+\./ && !/^127\./ && !seen[$0]++')
@@ -57,7 +74,7 @@ if [ "$#" -eq 0 ]; then
 else
     address=$1
 fi
-port=${2:-7777}
+port=${2:-${AVF_UDP_PORT:-7777}}
 printf '%s' "$address" | awk -F. '
     NR == 1 && NF == 4 && $1 > 0 && $1 < 224 {
         valid=1
@@ -72,4 +89,7 @@ exec 9>"$state/server.lock"
 flock -n 9 || fail 'A server is already running with this data directory.'
 printf 'Data directory: %s\nGuest WebRTC Direct: %s (UDP %s)\n' "$state" "$address" "$port"
 printf '%s\n' 'Verify the webrtc address and serverKey shown below on your device.'
-exec "$program" serve -db "$db" -listen '127.0.0.1:7878' -rtc "/ip4/$address/udp/$port/webrtc-direct"
+set -- serve -db "$db" -listen '127.0.0.1:7878' -rtc "/ip4/$address/udp/$port/webrtc-direct"
+if [ -n "${AVF_GATEWAY:-}" ]; then set -- "$@" -gateway "$AVF_GATEWAY"; fi
+if [ -t 0 ] && [ -t 1 ]; then set -- "$@" -pair-vault "${AVF_PAIR_VAULT:-personal}"; fi
+exec "$program" "$@"

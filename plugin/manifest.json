@@ -1,9 +1,9 @@
 {
   "id": "avf-vault-sync",
   "name": "AVF Vault Sync",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "minAppVersion": "1.11.5",
-  "description": "Sync encrypted notes, canvases, and attachments between approved devices through a local server.",
+  "description": "Sync encrypted notes, canvases, and attachments across your devices through a server you run on your local network.",
   "author": "AVF Vault Sync contributors",
   "isDesktopOnly": false
 }

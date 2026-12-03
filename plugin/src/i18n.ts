@@ -1,0 +1,92 @@
+export type Language = "ko" | "en";
+
+const english = {
+  "언어": "Language",
+  "기기 관리": "Device management",
+  "지금 동기화": "Sync now",
+  "동기화를 완료했습니다.": "Sync complete.",
+  "동기화가 진행 중입니다.": "A sync is already running.",
+  "기기 카드 복사": "Copy device card",
+  "접속 정보 복사": "Copy connection details",
+  "클립보드에 복사했습니다.": "Copied to clipboard.",
+  "선택한 내용을 복사하세요.": "Copy the selected text.",
+  "동기화 관리": "Manage sync",
+  "준비 중": "Starting",
+  "일시 중지": "Paused",
+  "연결 확인 필요": "Check connection",
+  "동기화 중": "Syncing",
+  "가입 대기": "Awaiting enrollment",
+  "동기화 대기": "Waiting to sync",
+  "첫 연결 대기": "Waiting for first connection",
+  "대기": "Pending",
+  "위치": "Cursor",
+  "최근 성공": "Last successful sync",
+  "최근 오류": "Last error",
+  "충돌": "Conflict",
+  "동시 삭제": "concurrent deletion",
+  "크기 초과로 보류": "Held because the file is too large",
+  "상태 새로고침": "Refresh status",
+  "연결 재개": "Resume connection",
+  "이 기기만 일시 중지": "Pause only this device",
+  "웹 관리": "Web console",
+  "연결 만료": "Session expires",
+  "웹 관리 연결 코드": "Web console code",
+  "설치한 관리 HTML 또는 신뢰한 관리 페이지에 붙여 넣으세요. 이 코드는 기기 권한으로 동작합니다.": "Paste this code into the installed admin HTML file or a trusted admin page. The code grants access with this device’s permissions.",
+  "코드 복사": "Copy code",
+  "웹 관리 연결 코드를 복사했습니다.": "Web console code copied.",
+  "연결 코드를 선택해 복사하세요.": "Select the code and copy it.",
+  "새 연결 코드 발급": "Issue a new code",
+  "새 브라우저 탭에서 연결할 코드를 발급합니다. 이전 세션은 종료됩니다.": "Issue a code for a new browser tab. This ends the previous session.",
+  "웹 관리 세션 종료": "End web console session",
+  "웹 관리 연결 코드 발급": "Issue web console code",
+  "브라우저에서 기기 상태·동기화 주기·폴더를 관리합니다. 이 Obsidian 창을 열어 두세요. 연결 코드는 30분간 유효합니다.": "Manage device status, sync frequency and folders in your browser. Keep this Obsidian window open. The code is valid for 30 minutes.",
+  "서버 연결": "Server connection",
+  "접속 주소": "Connection address",
+  "서버 공개 키": "Server public key",
+  "원격 Vault ID": "Remote vault ID",
+  "소유자 공개 키": "Owner public key",
+  "접속 정보 저장": "Save connection",
+  "서버 콘솔의 WebRTC 주소와 공개 키를 확인하세요. 가입 기기는 소유자의 공개 키도 확인합니다.": "Verify the WebRTC address and public key shown on the server console. Joining devices also need to verify the owner’s public key.",
+  "공개 접속 정보와 QR 보기": "Show public connection details and QR code",
+  "공개 접속 정보 QR": "Public connection details QR code",
+  "QR에서 읽은 접속 정보": "Connection details from QR code",
+  "접속 정보 불러오기": "Import connection details",
+  "신뢰한 경로로 받은 접속 정보를 등록합니다.": "Import connection details received through a trusted channel.",
+  "기기 승인": "Approve device",
+  "내 기기 공개 키": "My device public key",
+  "내 기기 카드": "My device card",
+  "소유자 복구 키 (기존 이력 복원 시)": "Owner recovery key (to restore existing history)",
+  "승인 확인 및 동기화 시작": "Check approval and start sync",
+  "첫 소유자는 서버의 owner 명령으로 등록합니다. 가입 기기는 소유자에게 기기 카드를 전달하세요.": "Register the first owner with the server’s owner command. On a joining device, share its device card with the owner.",
+  "확인한 기기 카드": "Verified device card",
+  "기기를 승인했습니다.": "Device approved.",
+  "가입 기기 화면의 두 공개 키가 카드의 값과 같은지 확인하세요.": "Compare both public keys on the joining device with the values on its card.",
+  "등록 기기": "Registered devices",
+  "기기 목록 보기": "Show device list",
+  "소유자": "Owner",
+  "구성원": "Member",
+  "활성": "Active",
+  "회수됨": "Revoked",
+  "회수 및 키 교체": "Revoke and rotate key",
+  "기기를 회수하고 Vault 키를 교체했습니다. 새 복구 키를 백업하세요.": "Device revoked and vault key rotated. Back up the new recovery key.",
+  "Vault 키 교체": "Rotate vault key",
+  "새 복구 키를 백업하세요.": "Back up the new recovery key.",
+  "소유자 복구 키": "Owner recovery key",
+  "이 키와 서버 DB를 별도로 백업하세요.": "Keep separate backups of this key and the server database.",
+  "복구 키 표시": "Show recovery key",
+  "변경 이력 보관 기간 · 무기한": "Change history retention · Indefinite",
+  "동기화 범위 · 노트, Canvas, 일반 첨부(파일당 256 MiB). 숨김 경로와 Vault 설정 폴더는 제외됩니다.": "Notes, canvases and attachments up to 256 MiB per file are synced. Hidden paths and the vault configuration folder are excluded.",
+} as const;
+
+export type UiText = keyof typeof english;
+
+export function readLanguage(value: unknown): Language { return value === "en" ? "en" : "ko"; }
+
+export function uiText(language: Language, text: UiText): string {
+  return language === "en" ? english[text] : text;
+}
+
+export function conflictLabel(language: Language, path: string): string {
+  const suffix = " (concurrent deletion)";
+  return path.endsWith(suffix) ? path.slice(0, -suffix.length) + " (" + uiText(language, "동시 삭제") + ")" : path;
+}

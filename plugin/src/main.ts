@@ -6,12 +6,14 @@ import { directPins, openDirect } from "./rtc/direct";
 import { DeviceStore } from "./state";
 import { ObsidianFiles } from "./vault-io";
 import { AttachmentStore } from "./blobs/store";
-import { ControlPanel, renderControls } from "./panel";
+import { ControlPanel, redrawForLanguage, renderControls } from "./panel";
 import { BrowserConsole } from "./console";
+import { readLanguage, uiText, type Language } from "./i18n";
+import { displayError } from "./error-messages";
 import { decodeSettings, decodeStatus, defaultSettings, encodeSettings, encodeStatus, parseSettings, syncDelay, type AppliedPolicy, type FleetSettings, type FleetStatus } from "./fleet";
 
 export type Connection = { address: string; serverKey: string; vault: string; owner: string };
-type Profile = { slot: string; paused: boolean; contact?: Connection; role?: string; lastOK?: string; fleet?: AppliedPolicy };
+type Profile = { slot: string; paused: boolean; contact?: Connection; role?: string; lastOK?: string; fleet?: AppliedPolicy; language?: Language };
 const profileKey = "avf-vault-sync-profile-v1";
 
 export default class AVFSync extends Plugin {
@@ -32,20 +34,29 @@ export default class AVFSync extends Plugin {
   private managing?: Promise<void>;
   private probeFleetAfter = 0;
   private statusBar!: HTMLElement;
+  private languageListeners = new Set<() => void>();
   lastError = "";
   private vaultKey?: string;
 
   async onload() {
     this.active = true;
-    this.statusBar = this.addStatusBarItem();
-    this.statusBar.setText("AVF · 준비 중");
-    const storage = this.app.secretStorage;
-    if (!storage) throw Error("Obsidian 비밀 저장소가 필요합니다.");
     const previous = this.app.loadLocalStorage(profileKey) as Profile | null;
     this.profile = previous ?? { slot: crypto.randomUUID(), paused: false };
+    this.statusBar = this.addStatusBarItem();
+    this.statusBar.setText("AVF · " + uiText(this.language, "준비 중"));
+    try { await this.loadDevice(!!previous); }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw Error(displayError(message, this.language));
+    }
+  }
+
+  private async loadDevice(existing: boolean) {
+    const storage = this.app.secretStorage;
+    if (!storage) throw Error("Obsidian 비밀 저장소가 필요합니다.");
     const keyName = this.secretName("device");
     const saved = storage.getSecret(keyName);
-    if (previous && !saved) throw Error("이 기기의 비밀 키를 열 수 없습니다.");
+    if (existing && !saved) throw Error("이 기기의 비밀 키를 열 수 없습니다.");
     this.keys = saved ? JSON.parse(saved) : await generateDevice();
     if (!saved) storage.setSecret(keyName, JSON.stringify(this.keys));
     let cacheKey = storage.getSecret(this.secretName("attachments"));
@@ -65,11 +76,16 @@ export default class AVFSync extends Plugin {
     this.saveProfile();
     const plugin = this;
     this.addSettingTab(new class extends PluginSettingTab {
-      display() { renderControls(this.containerEl, plugin); }
+      private unsubscribe?: () => void;
+      display() {
+        this.unsubscribe?.();
+        this.unsubscribe = plugin.onLanguageChange(() => redrawForLanguage(this.containerEl, plugin));
+        renderControls(this.containerEl, plugin);
+      }
+      hide() { this.unsubscribe?.(); this.unsubscribe = undefined; }
     }(this.app, this));
-    const open = () => new ControlPanel(this).open();
-    this.addRibbonIcon("refresh-cw", "AVF Vault Sync", open);
-    this.addCommand({ id: "control-panel", name: "동기화 관리", callback: open });
+    this.addRibbonIcon("refresh-cw", "AVF Vault Sync", () => new ControlPanel(this).open());
+    this.addControlCommand();
     this.app.workspace.onLayoutReady(() => {
       if (!this.active) return;
       this.initialize().catch(e => this.report(e));
@@ -112,6 +128,27 @@ export default class AVFSync extends Plugin {
   publicCard() { return deviceCard(this.keys); }
   secretName(kind: string) { return "avf-sync-" + this.profile.slot + "-" + kind; }
   saveProfile() { this.app.saveLocalStorage(profileKey, this.profile); }
+
+  get language(): Language { return readLanguage(this.profile?.language); }
+
+  onLanguageChange(redraw: () => void) {
+    this.languageListeners.add(redraw);
+    return () => { this.languageListeners.delete(redraw); };
+  }
+
+  setLanguage(language: Language) {
+    if (this.language === language) return;
+    this.profile.language = language;
+    this.saveProfile();
+    this.removeCommand("control-panel");
+    this.addControlCommand();
+    this.refresh();
+    for (const redraw of this.languageListeners) redraw();
+  }
+
+  private addControlCommand() {
+    this.addCommand({ id: "control-panel", name: uiText(this.language, "동기화 관리"), callback: () => new ControlPanel(this).open() });
+  }
 
   private configureClient(contact: Connection) {
     this.client = new VaultClient(async raw => {
@@ -230,7 +267,7 @@ export default class AVFSync extends Plugin {
       phase: this.policy.settings.mode === "paused" || this.profile.paused ? "paused" :
         error ? "error" : this.syncing ? "syncing" : "ready",
       pending:state.pending,cursor:state.cursor,lastSuccess:this.profile.lastOK || "",error,
-      conflicts:state.conflicts.length,held:this.files.skippedPaths().length,
+      conflicts:state.conflicts.length,held:this.files.skippedPaths().length,fileTypesSupported:true,
     };
   }
 
@@ -307,6 +344,23 @@ export default class AVFSync extends Plugin {
     if (!/^[\w-]{87}$/.test(target) || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw Error("잘못된 기기 또는 설정 버전입니다.");
     const settings = parseSettings(input);
     const revision = await this.withCurrentKey(async key => {
+      const scope = this.scope(target);
+      // Earlier consoles edit schedules without a file type field. Keep the current
+      // selection, and only send a restrictive policy to a client that understands it.
+      const editsKinds = !!input && typeof input === "object" && "fileTypes" in input;
+      if (settings.fileTypes || (!editsKinds && expectedRevision > 0)) {
+        const row = (await this.client!.fleetList()).find(device => device.device === target);
+        if (!row?.active) throw Error("forbidden");
+        if (row.desiredVersion !== expectedRevision) throw Error("version_conflict");
+        if (!editsKinds && row.config) {
+          const previous = await decodeSettings(key,scope,expectedRevision,row.config);
+          if (previous.fileTypes) settings.fileTypes = previous.fileTypes;
+        }
+        if (settings.fileTypes && editsKinds) {
+          const report = row.telemetry && await decodeStatus(key,scope,row.appliedVersion,row.telemetry);
+          if (!report || !report.fileTypesSupported) throw Error("file_types_unsupported");
+        }
+      }
       const cipher = await encodeSettings(key,this.scope(target),expectedRevision+1,settings);
       return this.client!.fleetSet(target,expectedRevision,cipher);
     });
@@ -351,18 +405,36 @@ export default class AVFSync extends Plugin {
     this.ticker = window.setTimeout(() => { this.ticker = undefined; void this.synchronize(); }, delay);
   }
 
-  private async synchronize() {
+  get canSyncNow() {
+    return !!this.engine && this.active && !this.profile.paused && this.policy.settings.mode !== "paused";
+  }
+
+  async syncNow() {
+    if (!this.engine || !this.active) throw Error("기기 승인이 필요합니다.");
+    if (this.profile.paused || this.policy.settings.mode === "paused") throw Error("이 기기의 연결이 일시 중지되었습니다.");
+    if (this.syncing) return false;
+    this.cancelTimer();
+    await this.synchronize(true);
+    return true;
+  }
+
+  private async synchronize(manual = false) {
     if (!this.engine || !this.active || this.profile.paused || this.syncing) return;
     this.syncing = true;
     this.requested = false;
     try {
       await this.heartbeat(false);
-      if (!this.active || this.profile.paused || this.policy.settings.mode === "paused") return;
+      if (!this.active || this.profile.paused || this.policy.settings.mode === "paused") {
+        if (manual) throw Error("이 기기의 연결이 일시 중지되었습니다.");
+        return;
+      }
       if (this.policy.settings.mode === "interval") {
         const now = Date.now();
-        if (this.policy.nextRun > now) { this.requested = true; return; }
-        this.policy.nextRun = now + this.policy.settings.intervalSeconds * 1000;
-        this.saveProfile();
+        if (!manual && this.policy.nextRun > now) { this.requested = true; return; }
+        if (this.policy.nextRun <= now) {
+          this.policy.nextRun = now + this.policy.settings.intervalSeconds * 1000;
+          this.saveProfile();
+        }
       }
       try { await this.engine.sync(); }
       catch (e) {
@@ -380,6 +452,7 @@ export default class AVFSync extends Plugin {
         this.saveProfile();
       }
       if (!this.profile.paused) this.report(e);
+      if (manual) throw e;
     }
     finally {
       this.syncing = false;
@@ -400,7 +473,8 @@ export default class AVFSync extends Plugin {
   summary() {
     const s = this.engine?.status();
     const phase = this.profile.paused || this.policy.settings.mode === "paused" ? "일시 중지" : this.lastError ? "연결 확인 필요" : this.syncing ? "동기화 중" : !s ? "가입 대기" : this.profile.lastOK ? "동기화 대기" : "첫 연결 대기";
-    return phase + " · 대기 " + (s?.pending ?? 0) + " · 위치 " + (s?.cursor ?? 0);
+    return uiText(this.language, phase) + " · " + uiText(this.language, "대기") + " " + (s?.pending ?? 0)
+      + " · " + uiText(this.language, "위치") + " " + (s?.cursor ?? 0);
   }
 
   private refresh() { this.statusBar?.setText("AVF · " + this.summary()); }
@@ -408,7 +482,8 @@ export default class AVFSync extends Plugin {
     this.lastError = e instanceof Error ? e.message : String(e);
     this.refresh();
   }
-  tell(e: unknown) { this.report(e); new Notice(this.lastError); }
+  get errorText() { return displayError(this.lastError, this.language); }
+  tell(e: unknown) { this.report(e); new Notice(this.errorText); }
   private disconnect() {
     if (this.direct) void this.direct.then(link => link.close()).catch(() => {});
     this.direct = undefined;
@@ -416,6 +491,7 @@ export default class AVFSync extends Plugin {
   private cancelTimer() { window.clearTimeout(this.ticker); this.ticker = undefined; }
   onunload() {
     this.active = false;
+    this.languageListeners.clear();
     this.cancelTimer();
     void this.browserConsole?.stop();
     this.disconnect();

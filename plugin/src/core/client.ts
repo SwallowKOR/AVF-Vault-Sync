@@ -1,4 +1,4 @@
-import { bytes, decode64, deviceCard, encode64, fromBytes, keyEpoch, makeGrant, nextKeyMaterial, openGrant, randomId, signingKey, validateKeyUpgrade, verifyCardProof, verifyKey, type DeviceKeys } from "./crypto";
+import { bytes, decode64, deviceCard, encode64, fromBytes, generateVaultKey, keyEpoch, makeGrant, nextKeyMaterial, openGrant, randomId, signingKey, validateKeyUpgrade, verifyCardProof, verifyKey, type DeviceKeys } from "./crypto";
 export { generateDevice, generateVaultKey, deviceCard, type DeviceKeys } from "./crypto";
 
 export type Exchange = (request: string) => Promise<string>;
@@ -71,6 +71,26 @@ export class VaultClient implements Remote {
   async approve(card: string, key: string) {
     const grant = await makeGrant(card, this.keys, this.serverKey, this.vault, key);
     await this.call("approve", { ...grant, epoch: keyEpoch(key) });
+  }
+
+  /** Called only with a transport pinned to the setup code's WebRTC endpoint. */
+  async claimOwner(secret: string) {
+    try {
+      const access = await this.access();
+      if (access.role === "owner" && access.envelope) return;
+      throw new Error("pairing_invalid");
+    } catch (error) {
+      // Authenticate the server's signed response before disclosing the invitation.
+      if (!(error instanceof Error && error.message === "forbidden")) throw error;
+    }
+    const grant = await makeGrant(deviceCard(this.keys), this.keys, this.serverKey, this.vault, generateVaultKey());
+    try {
+      await this.call("owner.claim", { secret, ...grant });
+    } catch (error) {
+      // The committed self-grant lets the same device recover a lost acknowledgement.
+      const access = await this.access().catch(() => null);
+      if (access?.role !== "owner" || !access.envelope) throw error;
+    }
   }
   async revoke(target: string) { await this.call("revoke", { target }); }
   async devices() { return (await this.call<{ devices: Member[] }>("devices")).devices; }

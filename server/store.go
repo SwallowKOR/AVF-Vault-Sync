@@ -56,6 +56,7 @@ type service struct {
 	db        *sql.DB
 	key       *ecdsa.PrivateKey
 	serverKey string
+	pairKey   [32]byte // This process alone can redeem the setup codes it issued.
 	mu        sync.Mutex
 	changed   chan struct{}
 }
@@ -108,7 +109,9 @@ func openService(path string) (*service, error) {
 		db.Close()
 		return nil, err
 	}
-	return &service{db: db, key: key, serverKey: publicID(&key.PublicKey), changed: make(chan struct{})}, nil
+	s := &service{db: db, key: key, serverKey: publicID(&key.PublicKey), changed: make(chan struct{})}
+	rand.Read(s.pairKey[:])
+	return s, nil
 }
 
 func initialize(db *sql.DB) (*ecdsa.PrivateKey, error) {
@@ -124,7 +127,7 @@ func initialize(db *sql.DB) (*ecdsa.PrivateKey, error) {
 	if schemaVersion > 1 {
 		return nil, errors.New("database was created by a newer server")
 	}
-	if _, err = tx.Exec(schema + blobSchema + managementSchema); err != nil {
+	if _, err = tx.Exec(schema + blobSchema + managementSchema + ownerPairingSchema); err != nil {
 		return nil, err
 	}
 	if schemaVersion == 0 {

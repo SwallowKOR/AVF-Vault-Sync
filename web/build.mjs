@@ -20,9 +20,9 @@ const html = `<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${scriptHash}'; style-src 'unsafe-inline'; connect-src 'self' http: https:; img-src data:; base-uri 'none'; form-action 'none'">
-<title>Vault 관리 · AVF Vault Sync</title><style>${css}</style></head>
+<title>AVF Vault Sync</title><style>${css}</style></head>
 <body><header class="topbar"><div class="top-inner"><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><b>AVF</b><span class="brand-name">Vault Sync</span></div><div class="top-actions"></div></div></header>
-<main><div id="notice" class="message" role="status" aria-live="polite"></div><div id="view"></div><noscript>이 콘솔에는 JavaScript가 필요합니다.</noscript></main>
+<main><div id="notice" class="message" role="status" aria-live="polite"></div><div id="view"><p lang="ko">웹 관리 콘솔을 사용하려면 JavaScript를 켜세요.</p><p lang="en">Enable JavaScript to use the management console.</p></div></main>
 <dialog></dialog><script>${script}</script></body></html>\n`;
 await mkdir(here("../dist/web/"),{ recursive:true });
 await mkdir(here("../server/webassets/"),{ recursive:true });

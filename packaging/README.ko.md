@@ -1,40 +1,108 @@
-# AVF Vault Sync
+# 로컬 서버로 Obsidian 동기화하기
 
 [English](./README.md) · 한국어
 
-Galaxy S26+의 AVF에서 Debian 서버를 실행하고, 같은 로컬 네트워크에 연결한 기기의 Obsidian Vault 사이에서 노트·Canvas·첨부 파일을 동기화합니다. 파일 이름과 내용은 각 기기에서 암호화합니다. 프로그램을 미리 설치하면 최초 기기 승인과 이후 동기화에 인터넷 계정, 외부 DNS, 릴레이가 필요하지 않습니다.
+노트북에서 쓴 노트를 휴대폰에서 열고 이어서 편집하세요. Obsidian 플러그인 **AVF Vault Sync**가 기기들을 직접 운영하는 로컬 서버에 연결합니다. 파일 경로와 내용은 기기에서 암호화합니다. 미리 설치하면 인터넷 없이 기기를 처음 승인하고 동기화할 수 있습니다.
 
-**실제 Galaxy 핫스팟을 쓰려면 클라이언트에서 Debian 게스트의 UDP 포트까지 도달해야 합니다.** Windows Obsidian과 Debian 서버 사이의 동기화는 검증했습니다. S26+ 실기기의 핫스팟 경로와 화면 잠금 중 서버 가동은 현장에서 확인해야 합니다.
+1. 서버를 실행하고 첫 기기의 플러그인에 서버가 표시한 소유자 설정 코드를 붙여 넣습니다.
+2. 소유자 기기의 공개 접속 정보를 두 번째 기기에 전달하고, 두 번째 기기의 카드를 Obsidian 안에서 승인합니다.
+3. 태블릿에서 노트를 쓰고 전송을 마치면 앱을 닫아도 됩니다. 나중에 컴퓨터나 휴대폰에서 Obsidian을 열면 각 기기가 서버에서 변경분을 이어받습니다.
 
-## 1. 설치 파일 준비
+동기화 주기, 파일 종류, 충돌, 복구와 제한은 [전체 기능·설정 설명](./FEATURES.ko.md)에서 확인할 수 있습니다.
 
-**Releases → 사용할 버전 → Assets**에서 `avf-vault-sync-debian-arm64.tar.gz`와 `SHA256SUMS`를 받습니다. 압축 파일 하나에 서버, 설치 스크립트, Obsidian 플러그인 ZIP, 오프라인 웹 관리 화면 `admin.html`이 들어 있습니다. 클라이언트에는 같은 릴리스의 `avf-vault-sync-plugin.zip`을 따로 받아도 됩니다. 독립 웹 관리 파일 `admin.html`을 별도로 받거나 배포할 때는 함께 제공하는 라이선스 고지 파일 `JS-NOTICES.txt`도 보관하세요.
+## Galaxy에 서버 먼저 설치하기
 
-**Code → Download ZIP**으로 전체 저장소를 받았으면 ZIP을 풀고 그 안의 `downloads/` 폴더를 엽니다. 여기에 있는 `avf-vault-sync-debian-arm64.tar.gz`와 `SHA256SUMS`로 아래와 같이 설치할 수 있습니다.
+Galaxy에서 **터미널** 앱을 열고 Debian 셸이 뜰 때까지 기다리세요. 지원되는 Android에서는 개발자 옵션의 **Linux 개발 환경**을 켜고, 처음에 이미지 다운로드가 나오면 완료합니다. Android Virtualization Framework(AVF)는 휴대폰의 Obsidian 앱과 독립적으로 Debian을 실행합니다. 아래 명령은 **Debian 안에서 일반 사용자로** 실행하세요. [Android Linux 개발 환경](https://source.android.com/docs/core/virtualization/usecases)
 
-이 안내는 Galaxy에서 AVF 기반 Debian 터미널이 이미 열리는 환경을 대상으로 합니다. 인터넷을 끄기 전에 게스트와 각 기기의 Obsidian 설치를 마치세요. 서버 압축 파일은 **게스트 터미널에서 읽을 수 있는 빈 폴더**로 복사합니다. 릴리스의 `SHA256SUMS`도 받았다면 그 폴더에서 `sha256sum --check --ignore-missing SHA256SUMS`를 실행하고, 받은 압축 파일 이름 옆에 `OK`가 표시되는지 확인하세요.
+### GitHub에서 자동 설치
 
-## 2. Debian arm64에 서버 설치
-
-다음 명령은 Galaxy의 **Debian 게스트 터미널**에서 실행합니다. `uname -m`이 `aarch64`이고 `dpkg --print-architecture`가 `arm64`인지 먼저 확인하세요. 설치에는 일반 사용자 권한을 사용합니다.
+인터넷이 연결된 상태에서 아래 명령을 한 번에 붙여 넣으세요. 새 임시 파일로 설치 스크립트를 받은 뒤 홈 디렉터리에 최신 안정 arm64 서버를 설치합니다.
 
 ```sh
-tar -xzf avf-vault-sync-debian-arm64.tar.gz && cd avf-vault-sync && sh install.sh
+installer=$(mktemp) &&
+curl -fsSL https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh -o "$installer" &&
+sh "$installer"
 ```
 
-이미 압축을 풀고 이 안내를 읽고 있다면 `install.sh`가 있는 폴더에서 `sh install.sh`만 실행합니다.
+Debian에 `curl`이 없으면 기본 APT 다운로드 도구를 쓸 수 있습니다.
 
-이후 같은 Debian 사용자로 다음 명령을 실행합니다.
+```sh
+installer=$(mktemp -d)/install.sh &&
+/usr/lib/apt/apt-helper download-file https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest/download/install.sh "$installer" &&
+sh "$installer"
+```
+
+### 수동·오프라인 설치
+
+같은 릴리스에서 `avf-vault-sync-debian-arm64.tar.gz`와 `SHA256SUMS`를 받으세요. Debian에서 접근할 수 있는 새 폴더에 두 파일을 함께 복사하고 그 폴더에서 아래 명령을 실행합니다. GitHub의 **Code → Download ZIP**에도 같은 설치 묶음과 체크섬이 `downloads/`에 들어 있습니다. [릴리스 다운로드](https://github.com/SwallowKOR/self-hosted-obsidian-sync/releases/latest)
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS &&
+tar -xzf avf-vault-sync-debian-arm64.tar.gz &&
+(cd avf-vault-sync && sh install.sh)
+```
+
+### 다른 기기가 게스트에 직접 닿지 않을 때
+
+먼저 게스트 주소로 연결을 확인하세요. 시험한 S26+ Wi-Fi에서는 Android에서 Debian에 닿았지만 노트북에서 게스트 주소에 직접 닿지 않았습니다. 이 경우 선택형 **Android 게이트웨이**가 휴대폰의 사설 주소 하나에서 받은 WebRTC 패킷을 Debian 게스트의 지정 주소 하나에 전달합니다. Debian이 연결을 인증하고 권한을 검사하고 암호화된 변경을 저장합니다. 게이트웨이에는 Vault 키가 필요하지 않습니다. 개인 LAN·핫스팟에서 사용하세요.
+
+1. Debian에서 `hostname -I`로 게스트 IPv4 주소를 확인합니다. Android 네트워크 상세 정보에서 휴대폰의 Wi-Fi IPv4 주소를 확인하세요. 핫스팟에서는 연결된 PC의 네트워크 정보에 표시된 기본 게이트웨이 주소를 사용합니다.
+2. Windows에서 릴리스 또는 오프라인 키트의 `avf-android-gateway.zip`을 새 폴더에 풉니다. USB 디버깅을 켠 휴대폰을 연결하고 이 PC를 승인하세요. 압축을 푼 폴더에서 PowerShell을 열고 다음 두 주소를 실제 숫자로 바꿔 실행합니다. ADB가 PATH에 없으면 `-Adb 'C:\경로\adb.exe'`를 추가합니다.
+
+```powershell
+.\install-gateway.ps1 -PhoneIP 휴대폰_IPv4 -GuestIP 게스트_IPv4
+```
+
+3. 설정 코드와 공개 접속 정보에 게이트웨이 주소가 들어가도록 Debian에서 다음 명령으로 서버를 시작합니다. 두 주소는 실제 숫자로 바꾸세요. 게이트웨이와 서버의 기본 포트는 UDP 7777입니다.
+
+```sh
+AVF_GATEWAY=휴대폰_IPv4:7777 ~/.local/bin/avf-vault-sync start 게스트_IPv4 7777
+```
+
+클라이언트는 Debian 서버의 원래 인증서와 Peer ID를 확인합니다. USB는 게이트웨이를 설치할 때 사용하고 동기화 패킷은 Wi-Fi로 이동합니다. 설치 도구가 상태 확인과 종료 명령을 출력합니다. 휴대폰을 재부팅하면 설치 도구를 다시 실행하세요. 네트워크를 바꾸면 두 주소를 확인하고 현재 주소로 게이트웨이를 시작합니다.
+
+### 서버를 실행하고 첫 기기 연결하기
+
+위에서 게이트웨이 주소로 서버를 이미 시작했다면 그대로 두고 플러그인 설치로 넘어가세요. 게스트에 직접 연결할 수 있을 때는 아래 명령으로 실행합니다.
 
 ```sh
 ~/.local/bin/avf-vault-sync start
 ```
 
-서버가 실행되는 동안 터미널을 열어 두세요. 기본 동기화 포트는 **UDP 7777**입니다. 게스트에 주소가 여러 개라면 `hostname -I`로 확인한 뒤 `~/.local/bin/avf-vault-sync start 게스트_IPv4 7777`에서 `게스트_IPv4`를 실제 숫자 주소로 바꿔 실행합니다.
+첫 등록이 끝날 때까지 터미널을 열어 두세요. 아래 안내로 첫 기기의 Obsidian에 플러그인을 설치하고, 터미널이 표시하는 `AVF-OWNER-1.` 비공개 코드를 플러그인에 붙여 넣습니다. 게스트 IPv4 주소가 여럿이면 `hostname -I`로 확인하고 `~/.local/bin/avf-vault-sync start 게스트_IPv4 7777`에서 주소를 실제 숫자 주소로 바꿔 실행하세요. 터미널에 WebRTC 주소와 인증서 지문, Peer ID, 서버 공개 키가 표시됩니다.
 
-콘솔에 표시되는 `webrtc=` 뒤의 **전체 주소**와 `serverKey=` 뒤의 **서버 공개 키**를 보관합니다. 전체 주소에는 인증서 지문과 Peer ID가 들어 있습니다. `Ctrl+C`로 서버를 정상 종료할 수 있고, 같은 명령으로 다시 열면 기기 승인과 기록이 유지됩니다.
+### 휴대폰의 Obsidian을 닫고 서버 운영하기
 
-## 3. Obsidian 플러그인 설치
+첫 소유자를 등록한 뒤 터미널에서 Ctrl+C로 서버를 종료하고 같은 Debian 계정에서 아래 명령을 실행하세요. 사용자 서비스가 바로 시작되며, 이후 Debian 사용자 서비스 관리자가 시작될 때 함께 실행됩니다.
+
+```sh
+~/.local/bin/avf-vault-sync service enable
+~/.local/bin/avf-vault-sync service status
+```
+
+게스트 주소나 포트를 직접 지정했거나 게이트웨이를 사용했다면 서비스에도 같은 값을 전달하세요. 예를 들어 `AVF_GUEST_IPV4=게스트_IPv4 AVF_UDP_PORT=7777 AVF_GATEWAY=휴대폰_IPv4:7777 ~/.local/bin/avf-vault-sync service enable`에서 각 주소를 실제 숫자로 바꿉니다.
+
+이번 세션에서만 실행하려면 `service start`와 `service stop`을 사용하세요. `service disable`은 서비스를 멈추고 자동 시작을 해제합니다. Debian 사용자 systemd가 실행되지 않는 환경에서는 터미널의 `start` 명령을 계속 실행해 두세요. 두 방식 모두 휴대폰의 Obsidian은 닫아도 됩니다. 각 기기가 편집을 보내거나 받을 때 게스트가 실행 중이고 네트워크로 연결되어 있어야 합니다. 전송 전에 앱을 닫았다면 그 기기에서 다시 앱을 열어야 서버에 전달됩니다. 게스트 일시 정지·종료는 Android가 제어합니다.
+
+### 수동 업데이트와 자동 업데이트
+
+원하는 행의 명령 하나를 실행하세요. 업데이트는 내려받은 배포본을 검증한 뒤 프로그램을 교체합니다. 실행 중인 서버에는 다음 재시작 때 적용되며, 서버 DB·기기 승인·키·이력은 같은 데이터 경로에 유지됩니다. 인터넷 없이 새 버전을 적용하려면 새 릴리스를 **새 폴더**에 복사하고 같은 Debian 사용자로 위 수동 설치 명령을 실행하세요.
+
+| 작업 | Debian 명령 |
+| --- | --- |
+| 최신 안정 버전 확인 | `~/.local/bin/avf-vault-sync check` |
+| 지금 최신 안정 버전 설치 | `~/.local/bin/avf-vault-sync update` |
+| 자동 확인과 설치 켜기 | `~/.local/bin/avf-vault-sync auto-update on` |
+| 자동 업데이트 상태 보기 | `~/.local/bin/avf-vault-sync auto-update status` |
+| 자동 업데이트 끄기 | `~/.local/bin/avf-vault-sync auto-update off` |
+
+0.1.0·0.1.1 사용자는 기존 Debian 계정에서 온라인 설치 명령이나 새 오프라인 키트 설치를 한 번 실행하세요. 그 뒤부터 위 업데이트 명령을 쓸 수 있습니다.
+
+자동 업데이트는 선택 사항입니다. Debian 사용자 systemd가 실행 중이고 GitHub에 접속할 수 있어야 합니다. 사용자 systemd가 없는 게스트에서는 수동 업데이트 또는 오프라인 설치 묶음을 사용할 수 있습니다. 노트 동기화는 직접 운영하는 서버로 연결합니다.
+
+## Obsidian 플러그인 설치
+
+Obsidian 안에서 GitHub 배포본을 설치하려면 커뮤니티 플러그인에서 **BRAT**를 설치·활성화하고 BRAT 설정에서 **Add beta plugin**을 선택해 `https://github.com/SwallowKOR/self-hosted-obsidian-sync`를 입력하세요. 설치된 **AVF Vault Sync**를 활성화합니다. 내려받을 때는 인터넷 연결이 필요하며, 미리 복사한 파일로 설치하려면 아래 절차를 사용합니다. [BRAT 안내](https://github.com/TfTHacker/obsidian42-brat)
 
 각 클라이언트에 Obsidian **1.11.5 이상**을 준비하고 처음에는 빈 테스트 Vault로 시작하세요. 다음 작업을 기기마다 따로 진행합니다.
 
@@ -44,7 +112,15 @@ tar -xzf avf-vault-sync-debian-arm64.tar.gz && cd avf-vault-sync && sh install.s
 
 플러그인은 Obsidian Vault API로 노트와 첨부를 읽고 쓰며, 승인된 삭제와 이름 변경도 반영합니다. 설치마다 만든 기기 키는 Obsidian 비밀 저장소에, 암호화한 변경 대기열은 기기 로컬 IndexedDB에 보관합니다. 다른 기기에는 배포 ZIP만 복사하세요. 동기화에는 입력한 서버로의 네트워크 접근이 필요합니다.
 
-## 4. 첫 소유자와 두 번째 기기 승인
+## 첫 소유자와 두 번째 기기 승인
+
+**첫 기기**에서는 서버 첫 실행 시 터미널에 표시되는 `AVF-OWNER-1.`로 시작하는 코드를 플러그인의 **설정 코드 또는 공개 접속 정보**에 붙여 넣고 **이 기기 연결**을 누릅니다. 소유자 가입과 동기화가 시작됩니다. 이 코드는 10분간 한 번 쓸 수 있습니다. 기본 원격 Vault ID는 `personal`이며 다른 새 ID를 원하면 `AVF_PAIR_VAULT=your-vault ~/.local/bin/avf-vault-sync start`로 시작하세요.
+
+**추가 기기**에서는 소유자 화면의 **접속 정보 복사**로 얻은 공개 정보를 같은 입력란에 붙여 넣고 **이 기기 연결**을 누릅니다. **기기 카드 복사**로 두 번째 기기의 카드를 전달하고 소유자가 플러그인에서 승인하면 **승인 확인 및 동기화 시작**을 누릅니다. 소유자용 비공개 설정 코드는 첫 기기에만 입력하세요.
+
+**평소에는** 앱을 열고 포함 폴더의 노트를 편집하면 됩니다. **기기 관리**에서 대기 변경·상태·설정을 보고 필요하면 **지금 동기화**를 누릅니다. 처음 연결할 때 기존 파일은 로컬 기준점으로 기록하며 일괄 업로드하지 않습니다. 새 노트를 쓰거나 기존 파일을 편집하면 변경이 발생합니다. 원격 삭제는 수신 Vault의 휴지통으로 보냅니다. 기존 자료로 처음 시험하려면 별도 복사본을 사용하세요. 플러그인의 **언어 → English**로 영어를 선택할 수 있고, 웹 관리 화면에도 별도 언어 선택이 있습니다.
+
+### 기존 서버에서 수동으로 가입하기
 
 **소유자 기기**에서 플러그인 화면의 **내 기기 공개 키**를 복사합니다. 서버에서 사용할 **원격 Vault ID**도 하나 정합니다. 영문자·숫자·밑줄·하이픈으로 1~128자까지 사용할 수 있습니다.
 
@@ -94,7 +170,15 @@ printf '소유자 기기의 공개 키: '; read -r owner_public
 
 새 소유자 기기로 복원할 때는 해당 기기의 공개 키를 직접 확인한 후, 백업을 복원한 서버 사용자로 `~/.local/bin/avf-vault-sync recover-owner VAULT_ID OLD_DEVICE_PUBLIC_KEY NEW_DEVICE_PUBLIC_KEY`를 실제 값으로 실행합니다. 새 기기의 **소유자 복구 키** 입력란에 최신 복구 키를 넣어 이력을 엽니다. 서버 업데이트 시에는 새 릴리스를 별도 폴더에 풀어 같은 사용자로 `sh install.sh`를 실행하고 서버를 다시 시작하세요.
 
-Windows Obsidian 1.14.5의 독립 Vault 두 개와 Debian 서버에서 WebRTC Direct 최초 승인, 노트 생성·수정·이름 변경·삭제, 첨부·Canvas 왕복, 오프라인 충돌, 키 교체와 재시작 복구를 확인했습니다. Linux arm64 서버 바이너리는 Debian의 AArch64 사용자 모드 에뮬레이션에서도 같은 경로로 시험했습니다. S26+ AVF 핫스팟 실기기, Android·iOS·macOS·Linux용 Obsidian의 실기기 호환성은 아직 확인되지 않았습니다.
+| 환경 | 확인한 결과 |
+| --- | --- |
+| Windows Obsidian 1.14.5와 Debian | 두 독립 Vault에서 WebRTC Direct 최초 승인, 노트 생성·수정·이름 변경·삭제, 첨부·Canvas 왕복, 오프라인 충돌, 키 교체와 재시작 복구를 확인했습니다. arm64 서버도 Debian AArch64 에뮬레이션에서 실행했습니다. |
+| Galaxy S26+ AVF 실기기 | Debian 13 arm64 게스트의 일반 사용자로 0.1.1을 설치했습니다. 터미널이 전면에 있고 Obsidian이 백그라운드일 때 게스트의 관리 페이지 HTTP 200 응답과 WebRTC Direct UDP 리스너 기동을 확인했습니다. |
+| Galaxy S26+, Android 17 클라이언트 제한 검증 | 같은 Wi-Fi에서 Galaxy Obsidian과 Windows Obsidian이 새 노트와 편집을 주고받았습니다. 휴대폰 쪽만 일시 정지한 동안에는 편집이 대기했고 재연결 후 반영됐습니다. 이 왕복 시험에서는 Android 호스트의 전용 경로에서 서버를 실행했고 서명된 HTTP로 Vault 암호문을 전송했습니다. |
+| Windows 클라이언트 → Wi-Fi → S26+ AVF | 별도로 승인한 Windows Obsidian Vault 두 개가 노트와 편집을 주고받았고 양쪽 내용 해시가 일치했습니다. Android 게이트웨이가 원래 인증서와 Peer ID를 유지한 채 Debian에 UDP를 전달했습니다. 휴대폰 Obsidian은 이 Vault에 가입하지 않은 상태였습니다. |
+| 서로 다른 시간에 연 클라이언트 | Windows의 WSL Debian 서버에서 B만 열어 생성·수정을 전송했고, B를 완전히 종료한 뒤 A만 열어 두 변경을 받았습니다. 각 Vault에 미리 있던 노트도 보존됐습니다. |
+
+인터넷을 끈 핫스팟에서 AVF까지 연결하는 경로, Android 백그라운드 안정성, 화면 잠금 후 복구, 장시간 배터리 구동은 아직 검증하지 않았습니다. iOS·macOS·Linux용 Obsidian도 실기기 검증 전입니다.
 
 소스에서 배포 파일을 다시 만들 때는 Go, Node.js, npm, Git이 준비된 개발 PC에서 저장소 루트에서 다음 명령을 실행합니다.
 

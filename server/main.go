@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
@@ -29,7 +32,7 @@ func run(args []string) error {
 	}
 	flags := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	dbPath := flags.String("db", "avfsync.db", "path to private SQLite database")
-	var vault, device, oldDevice, listen, direct string
+	var vault, device, oldDevice, listen, direct, pairVault, gateway string
 	switch args[0] {
 	case "owner", "recover-owner":
 		flags.StringVar(&vault, "vault", "", "vault identifier")
@@ -40,6 +43,8 @@ func run(args []string) error {
 	case "serve":
 		flags.StringVar(&listen, "listen", "127.0.0.1:7878", "HTTP bind address, empty to disable")
 		flags.StringVar(&direct, "rtc", "", "WebRTC Direct listen multiaddress")
+		flags.StringVar(&gateway, "gateway", "", "optional private Android gateway IPv4:UDP port advertised to clients")
+		flags.StringVar(&pairVault, "pair-vault", "", "show a ten-minute first-owner code in the foreground terminal for this vault")
 	case "identity":
 	default:
 		return errors.New("unknown command")
@@ -49,6 +54,17 @@ func run(args []string) error {
 	}
 	if flags.NArg() != 0 {
 		return errors.New("unexpected positional argument")
+	}
+	if pairVault != "" && (direct == "" || !validID.MatchString(pairVault)) {
+		return errors.New("-pair-vault requires a valid vault ID and -rtc")
+	}
+	var external netip.AddrPort
+	if gateway != "" {
+		var err error
+		external, err = netip.ParseAddrPort(gateway)
+		if err != nil || !external.Addr().Is4() || !external.Addr().IsPrivate() || external.Port() < 1024 || direct == "" {
+			return errors.New("-gateway requires -rtc and a private IPv4 address with a UDP port from 1024 to 65535")
+		}
 	}
 	s, err := openService(*dbPath)
 	if err != nil {
@@ -82,13 +98,43 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		rt, err := rtc.Listen(path+".rtc", direct, s)
+		rt, err := rtc.Listen(path+".rtc", direct, http.HandlerFunc(s.serveDirect))
 		if err != nil {
 			return err
 		}
 		defer rt.Close()
-		for _, addr := range rt.Addresses() {
+		addresses := rt.Addresses()
+		if external.IsValid() {
+			for i, address := range addresses {
+				_, pins, ok := strings.Cut(address, "/webrtc-direct/")
+				if !ok {
+					return errors.New("missing WebRTC pins for advertised gateway")
+				}
+				addresses[i] = "/ip4/" + external.Addr().String() + "/udp/" + strconv.Itoa(int(external.Port())) + "/webrtc-direct/" + pins
+			}
+		}
+		for _, addr := range addresses {
 			fmt.Println("webrtc=" + addr)
+		}
+		if pairVault != "" {
+			if len(addresses) == 0 {
+				return errors.New("no pinned WebRTC Direct address for owner pairing")
+			}
+			terminal, err := pairingTerminal()
+			if err != nil {
+				return err
+			}
+			defer terminal.Close()
+			code, err := s.issueOwnerCode(pairVault, addresses[0])
+			if err != nil {
+				return err
+			}
+			if code != "" {
+				_, err = fmt.Fprintf(terminal, "First owner of vault %s: paste this private setup code into Obsidian within 10 minutes.\n%s\n", pairVault, code)
+				if err != nil {
+					return errors.New("could not display the first-owner setup code in the terminal")
+				}
+			}
 		}
 	}
 	fmt.Println("serverKey=" + s.serverKey)

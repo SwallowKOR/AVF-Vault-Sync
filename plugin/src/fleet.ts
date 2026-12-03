@@ -1,6 +1,9 @@
 import { open, seal } from "./core/crypto";
 import { pathKey, safeNotePath } from "./core/paths";
 
+export const fileTypes = ["markdown", "canvas", "attachment"] as const;
+export type FileKind = typeof fileTypes[number];
+
 export interface FleetSettings {
   name: string;
   ownerName?: string;
@@ -8,6 +11,7 @@ export interface FleetSettings {
   intervalSeconds: number;
   includeFolders: string[];
   excludeFolders: string[];
+  fileTypes?: FileKind[];
 }
 export interface FleetStatus {
   phase: "ready" | "syncing" | "paused" | "error";
@@ -17,6 +21,7 @@ export interface FleetStatus {
   error: string;
   conflicts: number;
   held: number;
+  fileTypesSupported?: true;
 }
 export interface AppliedPolicy { revision: number; settings: FleetSettings; nextRun: number }
 interface Scope { serverKey: string; vault: string; device: string }
@@ -52,14 +57,22 @@ export function parseSettings(input: unknown): FleetSettings {
   if (!Number.isInteger(raw.intervalSeconds) || raw.intervalSeconds! < 5 || raw.intervalSeconds! > 86400) {
     throw Error("동기화 주기는 5~86400초 사이의 정수여야 합니다.");
   }
-  return {name,ownerName:ownerName.trim(),mode:raw.mode,intervalSeconds:raw.intervalSeconds!,includeFolders:folders(raw.includeFolders),excludeFolders:folders(raw.excludeFolders)};
+  const kinds = raw.fileTypes;
+  if (kinds !== undefined && (!Array.isArray(kinds) || !kinds.length || kinds.some(k => !fileTypes.includes(k)))) {
+    throw Error("invalid_file_types");
+  }
+  const selected = kinds && fileTypes.filter(k => kinds.includes(k));
+  return {name,ownerName:ownerName.trim(),mode:raw.mode,intervalSeconds:raw.intervalSeconds!,includeFolders:folders(raw.includeFolders),excludeFolders:folders(raw.excludeFolders),
+    ...(selected && selected.length < fileTypes.length ? {fileTypes: selected} : {})};
 }
 
-export function folderFilter(settings: Pick<FleetSettings,"includeFolders"|"excludeFolders">) {
+export function folderFilter(settings: Pick<FleetSettings,"includeFolders"|"excludeFolders"|"fileTypes">) {
   const included = settings.includeFolders.map(p => pathKey(p) + "/");
   const excluded = settings.excludeFolders.map(p => pathKey(p) + "/");
   return (path: string) => {
     const key = pathKey(path);
+    const kind = key.endsWith(".MD") ? "markdown" : key.endsWith(".CANVAS") ? "canvas" : "attachment";
+    if (settings.fileTypes && !settings.fileTypes.includes(kind)) return false;
     return (!included.length || included.some(p => key.startsWith(p))) && !excluded.some(p => key.startsWith(p));
   };
 }
@@ -76,7 +89,7 @@ function parseStatus(raw: FleetStatus): FleetStatus {
     typeof raw.lastSuccess !== "string" || (raw.lastSuccess && !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(raw.lastSuccess)) ||
     typeof raw.error !== "string" || !/^[a-z_]{0,40}$/.test(raw.error)) throw Error("기기 상태를 확인할 수 없습니다.");
   const {phase,pending,cursor,lastSuccess,error,conflicts,held} = raw;
-  return {phase,pending,cursor,lastSuccess,error,conflicts,held};
+  return {phase,pending,cursor,lastSuccess,error,conflicts,held,...(raw.fileTypesSupported === true ? {fileTypesSupported:true as const} : {})};
 }
 async function read<T>(key: string, type: string, scope: Scope, version: number, cipher: string) {
   const packet = await open<Packet<T>>(key,type,cipher);

@@ -36,6 +36,7 @@ type response struct {
 }
 
 type command struct {
+	Secret          string        `json:"secret,omitempty"`
 	Telemetry       string        `json:"telemetry,omitempty"`
 	Config          string        `json:"config,omitempty"`
 	AppliedVersion  int64         `json:"appliedVersion,omitempty"`
@@ -200,11 +201,21 @@ func (s *service) handle(ctx context.Context, req request) result {
 }
 
 func (s *service) transact(ctx context.Context, req request, cmd command, fresh bool) (result, error) {
+	claim := cmd.Action == "owner.claim"
+	if claim && ctx.Value(directRPCKey{}) != true {
+		return failure("direct_required"), nil
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
+	if claim {
+		out, err := s.claimOwner(tx, req.Device, cmd)
+		if err != nil || out["ok"] != true {
+			return out, err
+		}
+	}
 	var role, envelope string
 	var epoch int64
 	err = tx.QueryRow(`SELECT d.role,d.envelope,COALESCE(v.epoch,1) FROM devices d
@@ -236,6 +247,9 @@ func (s *service) transact(ctx context.Context, req request, cmd command, fresh 
 		if n != 1 {
 			return failure("replay"), nil
 		}
+	}
+	if claim {
+		return result{"ok": true, "role": role, "epoch": epoch}, tx.Commit()
 	}
 	out, err := dispatch(tx, req.Device, role, envelope, epoch, cmd)
 	if err != nil {
