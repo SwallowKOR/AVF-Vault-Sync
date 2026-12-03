@@ -1,0 +1,223 @@
+{
+  "packages": {
+    "@libp2p/crypto 5.2.1": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/crypto/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/interface 3.4.0": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/2ca00af7ef79d1cd54e1b284f41ded62cbf894ac/packages/interface/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/logger 6.2.17": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/logger/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/multistream-select 7.0.34": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/multistream-select/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/noise 17.0.9": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/connection-encrypter-noise/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/peer-collections 7.0.34": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/peer-collections/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/peer-id 6.0.19": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/peer-id/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/peer-record 9.0.20": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/peer-record/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/peer-store 12.0.34": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/peer-store/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/utils 7.4.7": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/utils/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@libp2p/webrtc 7.0.5": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/60bf713ec5b247bd06ea17178596c599331e3984/packages/transport-webrtc/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@multiformats/dns 1.0.15": {
+      "source": "https://raw.githubusercontent.com/multiformats/js-dns/7715bbbc94a6630a739926e3cd6e3e06fc9144ba/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@multiformats/multiaddr 13.0.3": {
+      "source": "https://raw.githubusercontent.com/multiformats/js-multiaddr/35cc0d9d7ba94626fa9f5bd4d672b5f616afad3e/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "@multiformats/multiaddr-matcher 3.0.2": {
+      "source": "https://raw.githubusercontent.com/multiformats/js-multiaddr-matcher/805490b0ce6bb4c7a94d77abee9922e7e363a478/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "abort-error 1.0.2": {
+      "source": "https://raw.githubusercontent.com/achingbrain/abort-error/1586d68ad7c97be5fd4e05f8db767dd73a7b3211/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "any-signal 4.2.0": {
+      "source": "https://raw.githubusercontent.com/jacobheun/any-signal/5b8f5fcf9621373d686b3624275a689df9bbe81b/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "datastore-core 12.0.1": {
+      "source": "https://raw.githubusercontent.com/ipfs/js-stores/b03562e11217c481cb5271e91443ab2a76955cc1/packages/datastore-core/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "interface-datastore 10.0.1": {
+      "source": "https://raw.githubusercontent.com/ipfs/js-stores/f2b78bd258160814546fdd93cbc86e206267cfd9/packages/interface-datastore/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "interface-store 8.0.0": {
+      "source": "https://raw.githubusercontent.com/ipfs/js-stores/f225bcfdc6fb6706c486cc78b1407757414920e3/packages/interface-store/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-all 3.0.11": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/f4cb77ba150419427f6edf3de2743fe7f24b4651/packages/it-all/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-drain 3.0.12": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/5110263d23e268666219fa6005e394d6a51e66b4/packages/it-drain/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-filter 3.1.6": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/9b07d77a8a58365b45944b8e11232eb4fba7897f/packages/it-filter/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-length-prefixed 11.0.1": {
+      "source": "https://raw.githubusercontent.com/alanshaw/it-length-prefixed/6f51b27794ca9703f4f931d731a2ae2079c1dd71/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-merge 3.0.15": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/b7c51ff2f8a1db866adb65429f4a6253d4732102/packages/it-merge/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-parallel 3.0.16": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/ba365b629543f3f9d05a9826a4fffd9e628e21cf/packages/it-parallel/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-peekable 3.0.10": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/64586a73c942eced6df3991469387813f659ea2b/packages/it-peekable/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-pushable 3.2.4": {
+      "source": "https://raw.githubusercontent.com/alanshaw/it-pushable/a78b307db5d6650893dc02215eefc4c1f46e11ae/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-queue 1.1.4": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/de707e7e387207f2714e2fa6895c716be7ca5c34/packages/it-queue/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-queueless-pushable 2.0.5": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/92987b8b49c825d46db92c9161d8112b09972b81/packages/it-queueless-pushable/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-sort 3.0.11": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/f5a4e124941c7c8f49689969bcea693ed2df3668/packages/it-sort/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "it-take 3.0.11": {
+      "source": "https://raw.githubusercontent.com/achingbrain/it/1844d046a44543e422dfff801e9fa96fe0d76174/packages/it-take/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "libp2p 3.5.3": {
+      "source": "https://raw.githubusercontent.com/libp2p/js-libp2p/1d0ad53e78c1f5eed495a939a6da9783ed921a7e/packages/libp2p/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "main-event 1.0.5": {
+      "source": "https://raw.githubusercontent.com/achingbrain/main-event/70285e87c435746aa37251e21a680dd4b75e0bbc/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "mortice 3.3.1": {
+      "source": "https://raw.githubusercontent.com/achingbrain/mortice/51a28dc8e354afd755147904746d6b469c5a7492/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "progress-events 1.1.0": {
+      "source": "https://raw.githubusercontent.com/achingbrain/progress-events/6782b21c8d9eee2f27f71b38bd7887d9a5ec24b2/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "protons-runtime 7.1.2": {
+      "source": "https://raw.githubusercontent.com/ipfs/protons/7b3bf06a48223684791e70f480331f9c89e7362a/packages/protons-runtime/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "qrcode-generator 2.0.4": {
+      "source": "https://raw.githubusercontent.com/kazuhikoarase/qrcode-generator/83b7e8fe3fddd3b0368dbafd6ce56995bd25e3c8/LICENSE",
+      "license": "MIT",
+      "text": "3a850fa5f08101db6f40676c2786e10bd2cd5fff7b12ffdf1e0c434d4e49d90c"
+    },
+    "race-event 1.6.1": {
+      "source": "https://raw.githubusercontent.com/achingbrain/race-event/d1dc2d3318dfe46ac71836b3277f0f691c27af8b/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "race-signal 2.0.2": {
+      "source": "https://raw.githubusercontent.com/achingbrain/race-signal/482de082caedf989d1e41d283277505785ae60fc/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "uint8-varint 3.0.0": {
+      "source": "https://raw.githubusercontent.com/achingbrain/uint8-varint/99ef35b50db2c4313bad0d0a70db4bd3f9329d14/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "uint8arraylist 3.0.2": {
+      "source": "https://raw.githubusercontent.com/achingbrain/uint8arraylist/cc9aa9caac15ecf3a2fe127777f9c40a77710279/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "uint8arrays 6.1.1": {
+      "source": "https://raw.githubusercontent.com/achingbrain/uint8arrays/4756683ff96a52f463e9b3514d49a0dceec7ca9c/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    },
+    "weald 1.1.3": {
+      "source": "https://raw.githubusercontent.com/achingbrain/weald/262dd18d86c44968bcaa1676d30bc97ed5d90aab/LICENSE-MIT",
+      "license": "MIT",
+      "text": "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208"
+    }
+  },
+  "texts": {
+    "3a850fa5f08101db6f40676c2786e10bd2cd5fff7b12ffdf1e0c434d4e49d90c": "MIT License\n\nCopyright (c) 2009 Kazuhiko Arase\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+    "8f71659370c5268d9a1dc962a46232540e8fca63462586d8efaa95aab492a208": "The MIT License (MIT)\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in\nall copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\nTHE SOFTWARE.\n"
+  }
+}

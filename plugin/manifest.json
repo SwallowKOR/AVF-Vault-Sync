@@ -1,0 +1,9 @@
+{
+  "id": "avf-vault-sync",
+  "name": "AVF Vault Sync",
+  "version": "0.1.0",
+  "minAppVersion": "1.11.5",
+  "description": "승인된 기기 사이에서 로컬 서버를 통해 노트, Canvas와 첨부 파일을 암호화해 동기화합니다.",
+  "author": "AVF Vault Sync contributors",
+  "isDesktopOnly": false
+}

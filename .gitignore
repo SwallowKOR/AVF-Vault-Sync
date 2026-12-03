@@ -1,0 +1,10 @@
+dist/
+node_modules/
+server/webassets/index.html
+*.db*
+*.sqlite*
+*.rtc/
+*.pem
+*.key
+.env*
+.obsidian/

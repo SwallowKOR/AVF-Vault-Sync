@@ -1,0 +1,23 @@
+{
+  "name": "avf-vault-sync",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@libp2p/webrtc": "7.0.5",
+    "@multiformats/multiaddr": "13.0.3",
+    "jose": "6.2.19",
+    "libp2p": "3.5.3",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "obsidian": "1.14.4",
+    "playwright-core": "1.65.2",
+    "typescript": "7.0.2"
+  }
+}

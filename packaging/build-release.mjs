@@ -1,0 +1,143 @@
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { copyFile, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const fromRoot = name => path.resolve(root, name);
+const version = JSON.parse(await readFile(fromRoot("plugin/manifest.json"), "utf8")).version;
+const destination = fromRoot(process.argv[2] || `dist/release/v${version}`);
+try {
+  await lstat(destination);
+  throw Error("Release destination already exists: choose a new directory");
+} catch (error) { if (error.code !== "ENOENT") throw error; }
+await mkdir(path.dirname(destination), { recursive: true });
+const work = await mkdtemp(path.join(path.dirname(destination), ".release-"));
+const assets = path.join(work, "assets"), source = path.join(work, "source");
+const scratch = path.join(work, "build"), notices = path.join(scratch, "notices");
+for (const dir of [assets, source, scratch]) await mkdir(dir);
+const run = (exe, args, options = {}) => execFileSync(exe, args, { cwd: root, stdio: "inherit", ...options });
+const go = process.env.AVF_GO || "go";
+const node = (script, args = []) => run(process.execPath, [fromRoot(script), ...args]);
+const git = (args, options = {}) => execFileSync("git",
+  ["-c", "core.autocrlf=false", "-c", "core.eol=lf", "-c", "core.attributesFile=" + (process.platform === "win32" ? "NUL" : "/dev/null"), ...args],
+  { cwd: scratch, env: { ...process.env, GIT_ATTR_NOSYSTEM: "1" }, ...options });
+const hash = data => createHash("sha256").update(data).digest("hex");
+async function sums(dir, names) {
+  const entries = [];
+  for (const name of [...names].sort()) entries.push(hash(await readFile(path.join(dir, name))) + "  " + name);
+  await writeFile(path.join(dir, "SHA256SUMS"), entries.join("\n") + "\n");
+}
+
+// Archive Git trees without commits, host ownership, absolute paths or filesystem timestamps.
+async function archive(title, format, prefix, files) {
+  const treeRoot = new Map();
+  for (const [name, file, mode = "100644"] of files) {
+    const pieces = name.split("/");
+    if (pieces.some(s => !/^[\w-][\w.-]*$/.test(s))) throw Error("Unexpected archive entry");
+    const object = git(["hash-object", "-w", "--no-filters", "--stdin"], {
+      input: await readFile(file), encoding: "utf8",
+    }).trim();
+    let parent = treeRoot;
+    const base = pieces.pop();
+    for (const dir of pieces) {
+      if (!parent.has(dir)) parent.set(dir, new Map());
+      parent = parent.get(dir);
+    }
+    if (parent.has(base)) throw Error("Duplicate archive entry");
+    parent.set(base, mode + " blob " + object);
+  }
+  function writeTree(members) {
+    const entries = Array.from(members, ([name, value]) =>
+      (typeof value === "string" ? value : "040000 tree " + writeTree(value)) + "\t" + name);
+    return git(["mktree"], { input: entries.join("\n") + "\n", encoding: "utf8" }).trim();
+  }
+  const tree = writeTree(treeRoot);
+  git(["-c", "tar.umask=0022", "archive", "--mtime=2000-01-01T00:00:00Z", "--format=" + format,
+    "--prefix=" + prefix, "--output=" + path.join(assets, title), tree]);
+}
+
+// This is a publication allowlist. Local instructions, test fixtures and user data
+// never enter the new source tree. New product files require deliberate inclusion.
+const publishFiles = [
+  "LICENSE", "plugin/build.mjs", "plugin/manifest.json", "plugin/package.json", "plugin/package-lock.json", "plugin/tsconfig.json",
+  "plugin/src/blobs/store.ts", "plugin/src/console-link.ts", "plugin/src/console.ts",
+  "plugin/src/core/client.ts", "plugin/src/core/crypto.ts", "plugin/src/core/engine.ts", "plugin/src/core/paths.ts",
+  "plugin/src/fleet.ts", "plugin/src/main.ts", "plugin/src/panel.ts", "plugin/src/rtc/direct.ts",
+  "plugin/src/state.ts", "plugin/src/vault-io.ts",
+  "server/blobs.go", "server/go.mod", "server/go.sum", "server/main.go", "server/management.go", "server/rotation.go",
+  "server/rpc.go", "server/rtc/direct.go", "server/store.go", "server/webassets/README.md", "server/website.go",
+  "web/app.ts", "web/build.mjs", "web/session.ts", "web/style.css", "web/types.ts",
+  "packaging/.gitattributes", "packaging/avf/install.sh", "packaging/avf/avf-vault-sync",
+  "packaging/build-release.mjs", "packaging/third-party.mjs", "packaging/README.md",
+];
+async function copySource(name) {
+  const input = fromRoot(name), output = path.join(source, name);
+  if (!(await lstat(input)).isFile()) throw Error("Expected regular file: " + name);
+  await mkdir(path.dirname(output), { recursive: true });
+  await writeFile(output, (await readFile(input, "utf8")).replace(/\r\n/g, "\n"));
+}
+
+try {
+  for (const name of publishFiles) await copySource(name);
+  for (const entry of await readdir(fromRoot("packaging/licenses"), { withFileTypes: true })) {
+    if (!entry.isFile() || !/^[a-zA-Z0-9_.-]+\.(txt|json|md)$/.test(entry.name)) throw Error("Unexpected license entry");
+    await copySource("packaging/licenses/" + entry.name);
+  }
+  await copyFile(path.join(source, "packaging/README.md"), path.join(source, "README.md"));
+  await writeFile(path.join(source, ".gitignore"),
+    "dist/\nnode_modules/\nserver/webassets/index.html\n*.db*\n*.sqlite*\n*.rtc/\n*.pem\n*.key\n.env*\n.obsidian/\n");
+  node("plugin/node_modules/typescript/bin/tsc", ["-p", fromRoot("plugin/tsconfig.json")]);
+  node("plugin/build.mjs");
+  node("web/build.mjs");
+  const binary = path.join(scratch, "avfsync-linux-arm64");
+  run(go, ["build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid=", "-o", binary, "."], {
+    cwd: fromRoot("server"), env: { ...process.env, GOOS: "linux", GOARCH: "arm64", CGO_ENABLED: "0" },
+  });
+  node("packaging/third-party.mjs", ["--binary", binary, "--out", notices, "--go", go,
+    ...(process.env.GOMODCACHE ? ["--modcache", process.env.GOMODCACHE] : [])]);
+  git(["init", "--bare", "--quiet", "."]);
+  const plugin = "avf-vault-sync-plugin.zip", kit = "avf-vault-sync-debian-arm64.tar.gz";
+  await archive(plugin, "zip", "", [
+    ["main.js", fromRoot("dist/plugin/main.js")], ["manifest.json", path.join(source, "plugin/manifest.json")],
+    ["LICENSES.txt", path.join(notices, "JS-NOTICES.txt")],
+  ]);
+  await copyFile(fromRoot("dist/web/admin.html"), path.join(assets, "admin.html"));
+  await copyFile(path.join(notices, "JS-NOTICES.txt"), path.join(assets, "JS-NOTICES.txt"));
+  const kitFiles = [
+    ["install.sh", path.join(source, "packaging/avf/install.sh"), "100755"],
+    ["avf-vault-sync", path.join(source, "packaging/avf/avf-vault-sync"), "100755"],
+    ["avfsync-linux-arm64", binary, "100755"], [plugin, path.join(assets, plugin)], ["admin.html", path.join(assets, "admin.html")],
+    ["README.md", path.join(source, "README.md")], ["LICENSE", path.join(source, "LICENSE")],
+    ["NOTICES.txt", path.join(notices, "NOTICES.txt")],
+    ["third-party-source/go-yamux-v5.zip", path.join(notices, "third-party-source/go-yamux-v5.zip")],
+  ];
+  const kitSums = path.join(scratch, "SHA256SUMS");
+  const rows = [];
+  for (const [name, file] of kitFiles) rows.push(hash(await readFile(file)) + "  " + name);
+  await writeFile(kitSums, rows.sort().join("\n") + "\n");
+  const completeKit = [...kitFiles, ["SHA256SUMS", kitSums]];
+  await archive(kit, "tar.gz", "avf-vault-sync/", completeKit);
+  // Check the distributed bytes after Git's archive conversion on every host.
+  const extracted = path.join(scratch, "check");
+  await mkdir(extracted);
+  run("tar", ["-xzf", path.join(assets, kit), "-C", extracted]);
+  for (const [name, file] of completeKit) {
+    if (hash(await readFile(path.join(extracted, "avf-vault-sync", name))) !== hash(await readFile(file))) {
+      throw Error("Archive payload changed: " + name);
+    }
+  }
+  await sums(assets, [kit, plugin, "admin.html", "JS-NOTICES.txt"]);
+  const downloads = path.join(source, "downloads");
+  await mkdir(downloads);
+  await copyFile(path.join(assets, kit), path.join(downloads, kit));
+  await sums(downloads, [kit]);
+  await rm(scratch, {recursive: true});
+  await rename(work, destination);
+  console.log("Release assets and publication source are ready in " + destination);
+} catch (error) {
+  // Only remove the directory returned by mkdtemp for this build.
+  await rm(work, { recursive: true, force: true });
+  throw error;
+}

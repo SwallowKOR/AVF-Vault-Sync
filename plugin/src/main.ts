@@ -1,0 +1,425 @@
+import { Notice, Plugin, PluginSettingTab, TFile, TFolder, requestUrl } from "obsidian";
+import { VaultClient, deviceCard, generateDevice, type DeviceKeys } from "./core/client";
+import { generateVaultKey, keyEpoch, open, validateKeyMaterial, validateKeyUpgrade } from "./core/crypto";
+import { SyncEngine } from "./core/engine";
+import { directPins, openDirect } from "./rtc/direct";
+import { DeviceStore } from "./state";
+import { ObsidianFiles } from "./vault-io";
+import { AttachmentStore } from "./blobs/store";
+import { ControlPanel, renderControls } from "./panel";
+import { BrowserConsole } from "./console";
+import { decodeSettings, decodeStatus, defaultSettings, encodeSettings, encodeStatus, parseSettings, syncDelay, type AppliedPolicy, type FleetSettings, type FleetStatus } from "./fleet";
+
+export type Connection = { address: string; serverKey: string; vault: string; owner: string };
+type Profile = { slot: string; paused: boolean; contact?: Connection; role?: string; lastOK?: string; fleet?: AppliedPolicy };
+const profileKey = "avf-vault-sync-profile-v1";
+
+export default class AVFSync extends Plugin {
+  profile!: Profile;
+  keys!: DeviceKeys;
+  files!: ObsidianFiles;
+  engine?: SyncEngine;
+  client?: VaultClient;
+  browserConsole!: BrowserConsole;
+  private store?: DeviceStore;
+  private blobs?: AttachmentStore;
+  private direct?: ReturnType<typeof openDirect>;
+  private ticker?: number;
+  private watching = false;
+  private active = false;
+  private syncing = false;
+  private requested = false;
+  private managing?: Promise<void>;
+  private probeFleetAfter = 0;
+  private statusBar!: HTMLElement;
+  lastError = "";
+  private vaultKey?: string;
+
+  async onload() {
+    this.active = true;
+    this.statusBar = this.addStatusBarItem();
+    this.statusBar.setText("AVF · 준비 중");
+    const storage = this.app.secretStorage;
+    if (!storage) throw Error("Obsidian 비밀 저장소가 필요합니다.");
+    const previous = this.app.loadLocalStorage(profileKey) as Profile | null;
+    this.profile = previous ?? { slot: crypto.randomUUID(), paused: false };
+    const keyName = this.secretName("device");
+    const saved = storage.getSecret(keyName);
+    if (previous && !saved) throw Error("이 기기의 비밀 키를 열 수 없습니다.");
+    this.keys = saved ? JSON.parse(saved) : await generateDevice();
+    if (!saved) storage.setSecret(keyName, JSON.stringify(this.keys));
+    let cacheKey = storage.getSecret(this.secretName("attachments"));
+    if (!cacheKey) {
+      cacheKey = generateVaultKey();
+      storage.setSecret(this.secretName("attachments"), cacheKey);
+    }
+    this.blobs = new AttachmentStore(this.profile.slot, cacheKey, () => {
+      if (!this.client) throw Error("서버 접속 정보를 확인하세요.");
+      return this.client;
+    });
+    this.files = new ObsidianFiles(this.app, this.blobs);
+    this.profile.fleet ??= { revision: 0, settings: defaultSettings(this.keys.device), nextRun: 0 };
+    this.files.setFolders(this.profile.fleet.settings);
+    this.browserConsole = new BrowserConsole(this);
+    this.vaultKey = storage.getSecret(this.secretName("vault")) || undefined;
+    this.saveProfile();
+    const plugin = this;
+    this.addSettingTab(new class extends PluginSettingTab {
+      display() { renderControls(this.containerEl, plugin); }
+    }(this.app, this));
+    const open = () => new ControlPanel(this).open();
+    this.addRibbonIcon("refresh-cw", "AVF Vault Sync", open);
+    this.addCommand({ id: "control-panel", name: "동기화 관리", callback: open });
+    this.app.workspace.onLayoutReady(() => {
+      if (!this.active) return;
+      this.initialize().catch(e => this.report(e));
+    });
+  }
+
+  private async initialize() {
+    const vault = this.app.vault;
+    const changed = (path: string, old?: string) => {
+      if (!this.engine) return;
+      const now = this.files.includes(path);
+      const before = old !== undefined && this.files.includes(old);
+      if (!now && !before) return;
+      const observation = this.engine.observe(now ? path : old!, now && before ? old : undefined);
+      void observation.then(() => this.schedule()).catch(e => this.report(e));
+    };
+    const rescan = () => {
+      if (this.engine) void this.engine.reconcile().then(() => this.schedule()).catch(e => this.report(e));
+    };
+    this.registerEvent(vault.on("create", f => { if (f instanceof TFile) changed(f.path); }));
+    this.registerEvent(vault.on("modify", f => { if (f instanceof TFile) changed(f.path); }));
+    this.registerEvent(vault.on("delete", f => { if (f instanceof TFile) changed(f.path); else rescan(); }));
+    this.registerEvent(vault.on("rename", (f, old) => {
+      if (f instanceof TFile) changed(f.path, old);
+      if (f instanceof TFolder) {
+        const children = vault.getFiles().filter(file => file.path.startsWith(f.path + "/"));
+        for (const child of children) changed(child.path, old + child.path.slice(f.path.length));
+      }
+    }));
+    this.registerDomEvent(document, "visibilitychange", () => { if (!document.hidden) rescan(); });
+    if (this.profile.contact) this.configureClient(this.profile.contact);
+    if (this.vaultKey && this.client) await this.startEngine();
+    this.registerInterval(window.setInterval(() => this.schedule(), 10000));
+    this.registerInterval(window.setInterval(() => {
+      void this.heartbeat().catch(e => { if (!this.profile.paused && this.active) this.report(e); });
+    }, 5000));
+    this.refresh();
+  }
+
+  publicCard() { return deviceCard(this.keys); }
+  secretName(kind: string) { return "avf-sync-" + this.profile.slot + "-" + kind; }
+  saveProfile() { this.app.saveLocalStorage(profileKey, this.profile); }
+
+  private configureClient(contact: Connection) {
+    this.client = new VaultClient(async raw => {
+      if (!this.active || this.profile.paused) throw Error("이 기기의 연결이 일시 중지되었습니다.");
+      const address = this.profile.contact!.address;
+      if (address.startsWith("/")) {
+        const pending = this.direct ??= openDirect(address);
+        try { return await (await pending).request(raw); }
+        catch (error) {
+          if (this.direct === pending) this.disconnect();
+          throw error;
+        }
+      }
+      const response = await requestUrl({ url: address + "/rpc", method: "POST", contentType: "application/json", body: raw });
+      return response.text;
+    }, contact.serverKey, contact.vault, this.keys);
+  }
+
+  async configure(contact: Connection) {
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(contact.vault) || !/^[\w-]{87}$/.test(contact.serverKey)) {
+      throw Error("서버가 표시한 공개 키와 원격 Vault ID를 확인하세요.");
+    }
+    if (contact.address.startsWith("/")) directPins(contact.address);
+    else {
+      const url = new URL(contact.address);
+      if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+        throw Error("HTTP 주소에는 스킴, 호스트, 포트만 입력하세요.");
+      }
+      contact.address = url.origin;
+    }
+    const old = this.profile.contact;
+    if (this.vaultKey && old && (old.serverKey !== contact.serverKey || old.vault !== contact.vault || old.owner !== contact.owner)) {
+      throw Error("이미 가입한 Vault입니다. 다른 신원은 새 테스트 Vault에서 설정하세요.");
+    }
+    if (this.vaultKey && old?.address.startsWith("/") && (!contact.address.startsWith("/") || directPins(contact.address) !== directPins(old.address))) {
+      throw Error("기존 WebRTC 인증서 또는 Peer ID와 다릅니다. 서버에서 신원을 다시 확인하세요.");
+    }
+    this.disconnect();
+    this.profile.contact = { ...contact };
+    this.saveProfile();
+    this.configureClient(this.profile.contact);
+    if (this.engine && !this.syncing) this.schedule();
+    this.refresh();
+  }
+
+  async enroll(recovery = "") {
+    if (!this.client || !this.profile.contact) throw Error("먼저 서버 접속 정보를 저장하세요.");
+    const {role, epoch, envelope} = await this.client.access();
+    let key = this.vaultKey;
+    if (!key && role === "owner") {
+      if (this.profile.contact.owner && this.profile.contact.owner !== this.keys.device) throw Error("소유자 공개 키가 이 기기와 다릅니다.");
+      if (recovery) validateKeyMaterial(recovery);
+      if (!recovery && envelope) key = await this.client.receiveKey(this.keys.device);
+      else {
+        const [first] = await this.client.pull(0);
+        if (first && !recovery) throw Error("기존 이력이 있습니다. 소유자의 복구 키를 입력하세요.");
+        if (first) await open(recovery, "avf-note-v1", first.cipher);
+        key = recovery || generateVaultKey();
+      }
+      this.profile.contact.owner = this.keys.device;
+    }
+    if (!key) key = await this.client.receiveKey(this.profile.contact.owner);
+    if (keyEpoch(key) !== epoch) throw Error("최근 키 교체 후에 백업한 복구 키가 필요합니다.");
+    this.app.secretStorage.setSecret(this.secretName("vault"), key);
+    this.vaultKey = key;
+    this.profile.role = role;
+    this.saveProfile();
+    if (!this.engine) await this.startEngine();
+  }
+
+  async approve(card: string) {
+    if (!this.client || !this.vaultKey || this.profile.role !== "owner") throw Error("소유자 승인이 필요합니다.");
+    await this.client.approve(card, this.vaultKey);
+  }
+
+  private async useKey(material: string) {
+    if (!this.vaultKey || !this.engine || !this.store) throw Error("기기 상태를 먼저 여세요.");
+    validateKeyUpgrade(this.vaultKey, material);
+    // The new ring can decrypt an older saved snapshot. Persist it before the
+    // first snapshot is encrypted with its newest key.
+    this.app.secretStorage.setSecret(this.secretName("vault"), material);
+    this.store.setKey(material);
+    await this.engine.setKeyMaterial(material);
+    this.vaultKey = material;
+  }
+
+  async rotate(remove?: string) {
+    if (!this.client || !this.vaultKey || this.profile.role !== "owner") throw Error("소유자 권한이 필요합니다.");
+    await this.useKey(await this.client.rotate(this.vaultKey, remove));
+    this.schedule();
+  }
+
+  backupKey() {
+    if (this.profile.role !== "owner" || !this.vaultKey) throw Error("소유자의 복구 키를 찾을 수 없습니다.");
+    return this.vaultKey;
+  }
+
+  async startEngine() {
+    if (!this.client || !this.vaultKey) return;
+    this.store = new DeviceStore(this.profile.slot, this.vaultKey);
+    this.engine = new SyncEngine(this.files, this.store, this.client, this.vaultKey);
+    try { await this.engine.start(); } catch (e) { this.engine = undefined; throw e; }
+    this.schedule();
+  }
+
+  private get policy() { return this.profile.fleet!; }
+  private scope(device: string) { return {serverKey:this.client!.serverKey,vault:this.client!.vault,device}; }
+
+  private telemetry(): FleetStatus {
+    const state = this.engine!.status();
+    // Raw transport or filesystem errors can contain a note path. The console receives
+    // a bounded status code; full diagnostics stay in the local plugin panel.
+    const safeErrors = ["forbidden","epoch_mismatch","version_conflict","invalid_signature","clock_skew","storage_error"];
+    const error = !this.lastError ? "" : safeErrors.includes(this.lastError) ? this.lastError : "sync_error";
+    return {
+      phase: this.policy.settings.mode === "paused" || this.profile.paused ? "paused" :
+        error ? "error" : this.syncing ? "syncing" : "ready",
+      pending:state.pending,cursor:state.cursor,lastSuccess:this.profile.lastOK || "",error,
+      conflicts:state.conflicts.length,held:this.files.skippedPaths().length,
+    };
+  }
+
+  private async withCurrentKey<T>(action: (key:string) => Promise<T>): Promise<T> {
+    if (!this.client || !this.vaultKey || !this.profile.contact) throw Error("기기 승인이 필요합니다.");
+    try { return await action(this.vaultKey); }
+    catch (e) {
+      if (!(e instanceof Error && e.message === "epoch_mismatch")) throw e;
+      await this.useKey(await this.client.receiveKey(this.profile.contact.owner));
+      return action(this.vaultKey);
+    }
+  }
+
+  private async applyDesired(version: number, settings: FleetSettings) {
+    const previous = this.policy;
+    const changedTiming = previous.settings.mode !== settings.mode || previous.settings.intervalSeconds !== settings.intervalSeconds;
+    const nextRun = changedTiming && settings.mode === "interval" ? Date.now() + settings.intervalSeconds * 1000 : previous.nextRun;
+    this.cancelTimer();
+    this.files.setFolders(settings);
+    // Use the new selection immediately. Acknowledge its version only after earlier
+    // engine operations finish and the local index has been reconciled.
+    this.profile.fleet = {settings,nextRun,revision:previous.revision};
+    await this.engine!.reconcile();
+    this.profile.fleet.revision = version;
+    this.saveProfile();
+    this.schedule();
+  }
+
+  private async checkDesired(key: string) {
+    const {desiredVersion,config} = await this.client!.fleetGet();
+    if (desiredVersion === this.policy.revision) return;
+    if (!Number.isSafeInteger(desiredVersion) || desiredVersion < this.policy.revision) throw Error("기기 설정 버전을 확인하세요.");
+    const settings = await decodeSettings(key,this.scope(this.keys.device),desiredVersion,config);
+    await this.applyDesired(desiredVersion,settings);
+  }
+
+  private heartbeat(report = true): Promise<void> {
+    if (!this.active || this.profile.paused || !this.engine || typeof this.client?.fleetGet !== "function") return Promise.resolve();
+    if (Date.now() < this.probeFleetAfter) return Promise.resolve();
+    if (this.managing) return this.managing;
+    this.managing = this.withCurrentKey(async key => {
+      await this.checkDesired(key);
+      if (report && !this.profile.paused && this.active) {
+        const version = this.policy.revision;
+        const cipher = await encodeStatus(key,this.scope(this.keys.device),version,this.telemetry());
+        await this.client!.fleetReport(cipher,version);
+      }
+    }).catch(error => {
+      // A pre-console server still serves normal sync. Probe again after a live upgrade.
+      if (error instanceof Error && error.message === "unknown_action") this.probeFleetAfter = Date.now() + 60000;
+      else throw error;
+    }).finally(() => { this.managing = undefined; });
+    return this.managing;
+  }
+
+  async fleetSnapshot() {
+    return this.withCurrentKey(async key => {
+      const client = this.client!;
+      const rows = await client.fleetList();
+      const self = rows.find(row => row.device === this.keys.device);
+      if (!self?.active) throw Error("forbidden");
+      const devices = await Promise.all(rows.map(async row => {
+        const scope = this.scope(row.device);
+        const settings = row.config ? await decodeSettings(key,scope,row.desiredVersion,row.config) : defaultSettings(row.device);
+        const status = row.telemetry ? await decodeStatus(key,scope,row.appliedVersion,row.telemetry) : null;
+        return {device:row.device,role:row.role,active:row.active,revision:row.desiredVersion,appliedRevision:row.appliedVersion,
+          lastSeen:row.lastReport,settings,status};
+      }));
+      return {vault:client.vault,device:this.keys.device,role:self.role,serverKey:client.serverKey,address:this.profile.contact!.address,devices};
+    });
+  }
+
+  async fleetConfigure(target: string, expectedRevision: number, input: unknown) {
+    if (!/^[\w-]{87}$/.test(target) || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) throw Error("잘못된 기기 또는 설정 버전입니다.");
+    const settings = parseSettings(input);
+    const revision = await this.withCurrentKey(async key => {
+      const cipher = await encodeSettings(key,this.scope(target),expectedRevision+1,settings);
+      return this.client!.fleetSet(target,expectedRevision,cipher);
+    });
+    if (target === this.keys.device) await this.heartbeat();
+    return {revision};
+  }
+
+  async consoleAction(action: string, args: Record<string,unknown> = {}): Promise<unknown> {
+    if (!args || typeof args !== "object" || Array.isArray(args)) throw Error("invalid_request");
+    switch (action) {
+      case "snapshot": return this.fleetSnapshot();
+      case "configure":
+        if (typeof args.target !== "string" || typeof args.expectedRevision !== "number") throw Error("invalid_request");
+        return this.fleetConfigure(args.target,args.expectedRevision,args.settings);
+      case "approve":
+        if (typeof args.card !== "string") throw Error("invalid_request");
+        await this.approve(args.card); break;
+      case "revoke":
+        if (typeof args.target !== "string" || !args.target) throw Error("invalid_request");
+        await this.rotate(args.target); break;
+      case "rotate": await this.rotate(); break;
+      default: throw Error("invalid_request");
+    }
+    return {ok:true};
+  }
+
+  setPaused(paused: boolean) {
+    this.profile.paused = paused;
+    this.saveProfile();
+    if (paused) { this.cancelTimer(); this.disconnect(); }
+    else this.schedule();
+    this.refresh();
+  }
+
+  schedule() {
+    this.refresh();
+    if (!this.active || !this.engine || this.profile.paused) return;
+    const delay = syncDelay(this.policy,Date.now());
+    if (delay === null) return;
+    this.requested = true;
+    if (this.syncing || this.ticker !== undefined) return;
+    this.ticker = window.setTimeout(() => { this.ticker = undefined; void this.synchronize(); }, delay);
+  }
+
+  private async synchronize() {
+    if (!this.engine || !this.active || this.profile.paused || this.syncing) return;
+    this.syncing = true;
+    this.requested = false;
+    try {
+      await this.heartbeat(false);
+      if (!this.active || this.profile.paused || this.policy.settings.mode === "paused") return;
+      if (this.policy.settings.mode === "interval") {
+        const now = Date.now();
+        if (this.policy.nextRun > now) { this.requested = true; return; }
+        this.policy.nextRun = now + this.policy.settings.intervalSeconds * 1000;
+        this.saveProfile();
+      }
+      try { await this.engine.sync(); }
+      catch (e) {
+        if (!(e instanceof Error && e.message === "epoch_mismatch") || !this.client || !this.profile.contact) throw e;
+        await this.useKey(await this.client.receiveKey(this.profile.contact.owner));
+        await this.engine.sync();
+      }
+      this.profile.lastOK = new Date().toISOString();
+      this.lastError = "";
+      this.saveProfile();
+      this.watch();
+    } catch (e) {
+      if (this.policy.settings.mode === "interval" && this.policy.nextRun <= Date.now()) {
+        this.policy.nextRun = Date.now() + this.policy.settings.intervalSeconds * 1000;
+        this.saveProfile();
+      }
+      if (!this.profile.paused) this.report(e);
+    }
+    finally {
+      this.syncing = false;
+      this.refresh();
+      if (this.requested || this.policy.settings.mode === "interval") this.schedule();
+    }
+  }
+
+  private watch() {
+    if (!this.client || !this.engine || this.watching || !this.active || this.profile.paused || this.policy.settings.mode !== "instant") return;
+    this.watching = true;
+    void this.client.wait(this.engine.status().cursor, 12000)
+      .then(() => this.schedule())
+      .catch(e => { if (this.active && !this.profile.paused) this.report(e); })
+      .finally(() => { this.watching = false; });
+  }
+
+  summary() {
+    const s = this.engine?.status();
+    const phase = this.profile.paused || this.policy.settings.mode === "paused" ? "일시 중지" : this.lastError ? "연결 확인 필요" : this.syncing ? "동기화 중" : !s ? "가입 대기" : this.profile.lastOK ? "동기화 대기" : "첫 연결 대기";
+    return phase + " · 대기 " + (s?.pending ?? 0) + " · 위치 " + (s?.cursor ?? 0);
+  }
+
+  private refresh() { this.statusBar?.setText("AVF · " + this.summary()); }
+  report(e: unknown) {
+    this.lastError = e instanceof Error ? e.message : String(e);
+    this.refresh();
+  }
+  tell(e: unknown) { this.report(e); new Notice(this.lastError); }
+  private disconnect() {
+    if (this.direct) void this.direct.then(link => link.close()).catch(() => {});
+    this.direct = undefined;
+  }
+  private cancelTimer() { window.clearTimeout(this.ticker); this.ticker = undefined; }
+  onunload() {
+    this.active = false;
+    this.cancelTimer();
+    void this.browserConsole?.stop();
+    this.disconnect();
+    if (this.store) void this.store.close();
+    if (this.blobs) void this.blobs.close();
+  }
+}
